@@ -1,0 +1,2280 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Small Errors Dashboard</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d8c6ed'/%3E%3Cpath d='M8 9v14m8-14v14m8-14v14' fill='none' stroke='%23514074' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  font-family: system-ui, sans-serif;
+  color: #242536;
+  background: #f8f7f4;
+  --paper: #fff;
+  --ink: #242536;
+  --muted: #5e6172;
+  --border: #e5e2e8;
+  --primary: #504078;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+button:disabled { cursor: default; opacity: .4; }
+:focus-visible { outline: 2px solid #66538f; outline-offset: 3px; }
+[hidden] { display: none !important; }
+.shell { max-width: 1250px; margin: auto; padding: 40px 32px 64px; }
+.masthead { margin-bottom: 26px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(2rem, 6vw, 3.1rem); letter-spacing: -.065em; line-height: 1.08; }
+.view-tabs { display: inline-flex; margin-top: 16px; }
+.board-jump { margin: -10px 0 12px; font-size: .875rem; }
+.patterns-intro { margin: 8px 0 14px; color: var(--muted); }
+.pattern-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr)); gap: 12px; }
+.pattern-card { background: var(--paper); border: 1px solid var(--border); border-radius: 16px; padding: 16px; min-width: 0; }
+.pattern-card h3 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+.pattern-meta, .pattern-recent { color: var(--muted); font-size: .875rem; margin-top: 5px; overflow-wrap: anywhere; }
+.pattern-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 12px 0; }
+.pattern-stats .stat { background: #f0eef5; color: var(--ink); }
+.pattern-stats dd { font-size: 1.16rem; }
+.pattern-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; list-style: none; padding: 0; margin: 8px 0; }
+.pattern-weekdays li { text-align: center; color: var(--muted); font-size: .78rem; }
+.pattern-weekdays strong { display: block; padding: 4px 0; margin-top: 4px; border-radius: 6px; background: #f4f1f8; font-size: .875rem; }
+.pattern-weekdays .most-common strong { color: #493667; background: #e6dbf2; }
+.patterns-empty { padding: 16px; background: var(--paper); border: 1px solid var(--border); border-radius: 16px; color: var(--muted); }
+.pattern-tools { margin: 0 0 14px; padding: 12px 16px; background: var(--paper); border: 1px solid var(--border); border-radius: 12px; }
+.pattern-tools summary { cursor: pointer; color: var(--primary); font-weight: 650; }
+.pattern-link-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 12px 0 0; }
+.pattern-link-form label { display: grid; gap: 4px; min-width: 0; flex: 1 1 155px; font-size: .875rem; }
+.pattern-link-form select { min-width: 0; width: 100%; }
+.pattern-links { list-style: none; padding: 0; margin: 6px 0 0; }
+.pattern-links li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; font-size: .875rem; overflow-wrap: anywhere; }
+.metrics {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 16px;
+  box-shadow: 0 3px 14px #29243d0a;
+}
+.metrics-top, .board-top, .column-head, .card-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.metrics-top { flex-wrap: wrap; }
+h2 { font-size: 1.12rem; letter-spacing: -.02em; }
+.periods { display: flex; gap: 2px; border-radius: 10px; padding: 3px; background: #f0eef3; }
+.periods button, .date-controls button, .icon {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  min-height: 32px;
+}
+.periods button { padding: 5px 11px; font-size: .875rem; }
+.periods button[aria-pressed="true"], .periods button[aria-selected="true"] { color: var(--primary); background: var(--paper); font-weight: 700; }
+.date-controls { display: flex; align-items: center; gap: 5px; color: var(--muted); }
+.date-controls button { min-width: 32px; font-size: 1.3rem; line-height: 1; }
+.date-controls button:hover:not(:disabled), .icon:hover { background: #efedf3; }
+#date-range { font-size: .875rem; text-align: center; }
+.stat-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
+.stat {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #f6f5f8;
+}
+.stat:first-child { background: #f8eae8; color: #713b42; }
+.stat:nth-child(2) { background: #e7f2eb; color: #2b5f4c; }
+.stat dt { font-size: .875rem; overflow-wrap: anywhere; }
+.stat dd { margin: 2px 0 0; font-size: clamp(1.2rem, 3vw, 1.85rem); font-weight: 720; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.metric-note { margin-top: 8px; color: var(--muted); font-size: .81rem; }
+.board-top { margin: 24px 0 12px; flex-wrap: wrap; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.control, .text-field, .select-field {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  min-height: 38px;
+  padding: 6px 10px;
+  background: var(--paper);
+}
+.control:hover { border-color: #8c7ca8; }
+.area-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 0 0 12px; }
+.area-form label { font-weight: 600; }
+.area-form input { flex: 1 1 160px; max-width: 260px; min-width: 0; }
+.area-form button { background: var(--primary); color: white; }
+.area-form p { width: 100%; font-size: .875rem; color: #873947; }
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.column {
+  --accent: #275f72;
+  --tint: #ddecf0;
+  --surface: #f0f6f7;
+  --scroll-thumb: #6c949f;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--tint);
+  border-radius: 16px;
+  background: var(--surface);
+  min-height: 210px;
+  max-height: clamp(20rem, 58dvh, 34rem);
+  overflow: hidden;
+}
+.column[data-column="should"] { --accent: #594582; --tint: #e9e0f3; --surface: #f5f1f9; --scroll-thumb: #9280b2; }
+.column[data-column="dont"] { --accent: #85484a; --tint: #f1dfdd; --surface: #faf1ef; --scroll-thumb: #b27c7f; }
+.column.is-target { outline: 2px solid var(--accent); outline-offset: -2px; }
+.column-head { flex: none; padding: 10px 13px; color: var(--accent); background: var(--tint); }
+.count { border-radius: 999px; min-width: 25px; padding: 3px 7px; text-align: center; background: #ffffffb5; font-size: .875rem; font-weight: 700; }
+.cards {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  list-style: none;
+  min-height: 0;
+  margin: 0;
+  padding: 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) var(--surface);
+}
+.cards:focus-visible { outline-offset: -3px; }
+@supports not (scrollbar-color: red blue) {
+  .cards::-webkit-scrollbar { width: 10px; }
+  .cards::-webkit-scrollbar-track { background: var(--surface); }
+  .cards::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb);
+    border: 2px solid var(--surface);
+    border-radius: 8px;
+  }
+}
+.empty { color: var(--muted); padding: 8px 5px; font-size: .875rem; }
+.card { padding: 8px 9px; background: white; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
+.card-main { gap: 5px; align-items: start; }
+.card[draggable="true"] { cursor: grab; }
+.card[draggable="true"]:active { cursor: grabbing; }
+.card-name {
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  padding: 4px;
+  font-weight: 650;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card-name:hover { text-decoration: underline; }
+.name-editor { width: 100%; min-width: 0; }
+.icon { padding: 4px 7px; min-width: 30px; flex-shrink: 0; }
+.card-meta, .card-options { display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap; }
+.card-meta { padding: 1px 4px 3px; color: var(--muted); font-size: .79rem; }
+.chip { border-radius: 999px; padding: 2px 7px; color: var(--accent); background: var(--surface); overflow-wrap: anywhere; }
+.stale { background: #fbefdb; color: #724900; }
+.card-options { border-top: 1px solid var(--border); margin-top: 5px; padding: 8px 4px 3px; font-size: .875rem; }
+.card-options label { display: grid; gap: 4px; min-width: 0; flex: 1 1 100px; }
+.card-options .card-learning-field { flex-basis: 100%; }
+.card-options select { min-width: 0; width: 100%; }
+.card-area-form { flex: 1 1 100%; padding: 4px 0 0; }
+.card-area-form input { max-width: none; }
+.did { font-weight: 700; color: #286149; }
+.sleep { color: #51416f; font-size: .83rem; font-weight: 650; }
+.sleeping { background: #eae2f5; color: #51416f; }
+.remove { font-size: .875rem; color: #813f4c; }
+.add-form { display: grid; flex: none; gap: 6px; padding: 0 10px 10px; margin-top: auto; }
+.add-form input { width: 100%; min-width: 0; }
+.add-task-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.add-task-fields label { display: grid; gap: 3px; min-width: 0; font-size: .8rem; color: var(--muted); }
+.add-task-fields select { width: 100%; min-width: 0; font-size: .875rem; }
+.learning-form-context { margin: 0 0 8px; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+.board-note, #storage-warning { color: var(--muted); margin-top: 12px; font-size: .875rem; }
+.learning-section { margin-top: 24px; scroll-margin-top: 230px; }
+.learning-summary { display: block; width: fit-content; margin: 0 0 12px; font-size: .875rem; }
+.learning-form { background: var(--paper); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.learning-fields, .learning-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.learning-fields > label { display: grid; flex: 1 1 150px; gap: 4px; font-size: .875rem; min-width: 0; }
+.learning-fields input, .learning-fields select { min-width: 0; width: 100%; }
+.learning-actions { margin-top: 9px; align-items: center; }
+.learning-actions label { font-size: .875rem; }
+.learning-card { background: var(--paper); border: 1px solid var(--border); border-radius: 14px; min-width: 0; padding: 12px; }
+.learning-card h4, .learning-group h3 { margin: 0 0 8px; overflow-wrap: anywhere; }
+.learning-list { display: grid; gap: 8px; }
+.learning-pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.learning-pagination span { color: var(--muted); font-size: .82rem; }
+.learning-pagination .control { font-size: .82rem; }
+.learning-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.learning-labels { display: flex; flex-wrap: wrap; gap: 5px; font-size: .82rem; }
+.learning-labels span, .card-learning-chip { background: #ede6f6; color: #514074; border-radius: 8px; padding: 2px 7px; overflow-wrap: anywhere; }
+.learning-labels .learning-inactive { background: #fbefdb; color: #724900; }
+.learning-meta, .learning-help { margin-top: 7px; font-size: .875rem; color: var(--muted); overflow-wrap: anywhere; }
+.learning-today { display: flex; gap: 6px; align-items: center; margin-top: 10px; padding: 8px; border-radius: 8px; background: #f4eef9; }
+.learning-today input { accent-color: var(--primary); }
+.learning-history, .learning-completed { margin-top: 12px; font-size: .875rem; }
+.learning-history summary, .learning-completed summary { cursor: pointer; color: var(--primary); font-weight: 650; }
+.learning-history ul { margin: 6px 0; padding-left: 22px; overflow-wrap: anywhere; }
+.learning-history li { margin: 4px 0; }
+.learning-history .learning-actions input { flex: 1 1 150px; min-width: 0; }
+.learning-completed .learning-list { margin-top: 8px; }
+.learning-overview-stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; margin: 12px 0; }
+.learning-overview-stats .stat:nth-child(1) { background: #e7f2eb; color: #2b5f4c; }
+.learning-overview-stats .stat:nth-child(2) { background: #ede6f6; color: #514074; }
+.learning-topic-row + .learning-topic-row { margin-top: 12px; }
+.learning-topic-row .track { margin: 5px 0; height: 10px; }
+.learning-topic-row .track span { background: #b8a1d6; }
+.learning-topic-row strong { overflow-wrap: anywhere; }
+.card-learning-chip { text-align: left; border: 0; text-decoration: underline; }
+@media (max-width: 670px) {
+  .learning-grid { grid-template-columns: minmax(0,1fr); }
+  .learning-overview-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+.jump { color: var(--primary); font-weight: 650; text-underline-offset: 3px; }
+.analysis { margin-top: 32px; scroll-margin-top: 230px; }
+.analysis > h2 { font-size: 1.55rem; }
+.analysis-intro { margin: 7px 0 12px; color: var(--muted); font-size: .875rem; }
+.analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.chart-panel { min-width: 0; background: var(--paper); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+.chart-panel h3 { margin: 0; font-size: 1rem; }
+.chart-panel p { margin-top: 6px; color: var(--muted); font-size: .875rem; }
+.legend { display: flex; gap: 5px 16px; flex-wrap: wrap; margin: 8px 0 12px; color: var(--muted); font-size: .875rem; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; }
+.chart-did { background: #abd6c0; color: #214d3b; }
+.chart-dont { background: #efbdb9; color: #713b42; }
+.chart-open { background: #b9d9e7; color: #285468; }
+.chart-sleep { background: #dac8ed; color: #50376d; }
+.chart-table { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; font-size: .875rem; }
+.chart-table th, .chart-table td { text-align: left; padding: 7px 0; }
+.chart-table th { width: 29%; font-weight: 650; padding-right: 9px; overflow-wrap: anywhere; }
+.chart-table td:last-child { width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+.track { display: flex; background: #f0eef3; border-radius: 6px; height: 22px; overflow: hidden; direction: ltr; }
+.segment { display: grid; place-items: center; overflow: hidden; font-size: .75rem; font-weight: 720; }
+.analysis details { margin-top: 10px; font-size: .875rem; }
+.analysis summary { cursor: pointer; color: var(--primary); }
+.detail-counts th, .detail-counts td { text-align: start; padding: 6px 4px; overflow-wrap: anywhere; }
+.detail-counts th { width: auto; }
+.detail-counts tbody tr { border-top: 1px solid var(--border); }
+.detail-counts td:last-child { width: auto; text-align: start; }
+.projection { margin-top: 12px; }
+.projection-controls { margin: 12px 0; display: flex; flex-wrap: wrap; gap: 10px 20px; justify-content: space-between; align-items: center; }
+.goal-control { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: .875rem; }
+.goal-control input { width: min(135px, 35vw); accent-color: var(--primary); }
+.goal-control output { min-width: 3.1em; font-weight: 700; }
+.projection-results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; }
+.projection-results dt { font-size: .875rem; overflow-wrap: anywhere; }
+.projection-results dd { margin: 3px 0 0; font-weight: 720; font-size: 1.35rem; }
+.projection-results .stat { background: #f6f5f8; color: var(--ink); }
+.projection-results .result-current { border-left: 3px solid #40788b; }
+.projection-results .result-goal { border-left: 3px solid #70569b; }
+.projection-plot { position: relative; margin-top: 12px; }
+#projection-chart { width: 100%; height: 210px; display: block; }
+.projection-points { position: absolute; inset: 0; pointer-events: none; }
+.projection-points button { position: absolute; padding: 0; background: transparent; border: 0; border-radius: 4px; pointer-events: auto; cursor: crosshair; }
+.projection-points button:focus-visible { outline-offset: -2px; }
+.projection-tooltip { position: absolute; z-index: 1; pointer-events: none; width: max-content; max-width: calc(100% - 12px); padding: 8px 10px; border: 1px solid #ded4e7; border-radius: 10px; background: #fff; box-shadow: 0 3px 12px #34254d24; font-size: .8125rem; }
+.projection-tooltip dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 5px 0 0; }
+.projection-tooltip dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.projection-detail { margin-top: 8px; }
+.projection-detail strong { font-variant-numeric: tabular-nums; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 860px) {
+  .shell { padding: 28px 20px 44px; }
+  .date-controls { margin-left: auto; }
+}
+@media (max-width: 670px) {
+  .shell { padding: 20px 12px 36px; }
+  .masthead { margin-bottom: 16px; }
+  .board { grid-template-columns: 1fr; }
+  .analysis-grid { grid-template-columns: 1fr; }
+  .chart-panel { padding: 12px; }
+  #projection-chart { height: 170px; }
+  .column { min-height: 145px; max-height: clamp(15rem, 52dvh, 26rem); }
+  .metrics { padding: 9px; border-radius: 13px; }
+  .metrics-top { gap: 4px 8px; }
+  .metrics-top h2 { flex: 1; }
+  .periods button { padding-inline: 7px; }
+  .date-controls { margin-left: 0; }
+  .stat-grid { gap: 4px; margin-top: 4px; }
+  .stat { padding: 5px 4px; }
+  .stat dt { font-size: .71rem; }
+  .metric-note { font-size: .75rem; margin-top: 5px; }
+}
+
+.cloud-access { max-width: 620px; }
+.cloud-toolbar, .cloud-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cloud-toolbar { margin: 0 0 12px; justify-content: space-between; color: var(--muted); font-size: .875rem; }
+.cloud-access .cloud-actions, .cloud-import .cloud-actions { margin-top: 12px; }
+.cloud-access .cloud-actions label { width: 100%; font-size: .875rem; }
+.cloud-access input { flex: 1 1 200px; min-width: 0; }
+.cloud-import { margin-bottom: 14px; }
+.cloud-import input { max-width: 100%; }
+.cloud-actions button:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<section class="shell cloud-access" id="cloud-access" aria-labelledby="cloud-access-title">
+  <div class="chart-panel">
+    <h1 id="cloud-access-title">Small Errors Dashboard</h1>
+    <p id="cloud-access-status" role="status">Comprobando sesión…</p>
+    <form class="cloud-actions" id="cloud-sign-in" hidden>
+      <label for="cloud-email">Correo electrónico</label>
+      <input class="text-field" id="cloud-email" type="email" autocomplete="email" required>
+      <button class="control" id="cloud-send-link" type="submit">Enviar enlace de acceso</button>
+    </form>
+    <button class="control" id="cloud-load-retry" type="button" hidden>Volver a cargar</button>
+  </div>
+</section>
+<main class="shell" id="cloud-board" hidden>
+  <header class="masthead">
+    <h1>Small Errors Dashboard</h1>
+    <div class="periods view-tabs" role="tablist" aria-label="Vistas del tablero">
+      <button type="button" id="board-tab" role="tab" aria-selected="true" aria-controls="board-view">Tablero</button>
+      <button type="button" id="patterns-tab" role="tab" aria-selected="false" aria-controls="patterns-view" tabindex="-1">Mis patrones</button>
+      <button type="button" id="learning-tab" role="tab" aria-selected="false" aria-controls="learning-view" tabindex="-1">Mi aprendizaje</button>
+    </div>
+  </header>
+
+  <section class="cloud-toolbar" aria-label="Estado de sincronización">
+    <span id="cloud-sync" role="status"></span>
+    <div class="cloud-actions">
+      <button class="control" id="cloud-retry" type="button" hidden>Reintentar guardado</button>
+      <button class="control" id="cloud-conflict" type="button" hidden>Cargar versión de Supabase</button>
+      <button class="control" id="cloud-sign-out" type="button">Cerrar sesión</button>
+    </div>
+  </section>
+  <section class="chart-panel cloud-import" id="cloud-import" aria-labelledby="cloud-import-title" hidden>
+    <h2 id="cloud-import-title">Importar respaldo del tablero</h2>
+    <form class="cloud-actions" id="cloud-import-form">
+      <input id="cloud-import-file" type="file" accept=".json,application/json" aria-label="Respaldo en JSON" required>
+      <button class="control" id="cloud-import-submit" type="submit" disabled>Importar respaldo</button>
+    </form>
+    <p id="cloud-import-status" role="status"></p>
+  </section>
+  <div id="board-view" role="tabpanel" aria-labelledby="board-tab">
+  <p class="board-jump"><a class="jump" href="#analysis">Ve al análisis de tus registros</a></p>
+  <section class="metrics" aria-labelledby="metrics-title">
+    <div class="metrics-top">
+      <h2 id="metrics-title">Métricas</h2>
+      <div class="periods" role="group" aria-label="Período de métricas">
+        <button type="button" data-period="day">Día</button>
+        <button type="button" data-period="week">Semana</button>
+        <button type="button" data-period="month">Mes</button>
+        <button type="button" data-period="quarter">Trimestre</button>
+      </div>
+      <div class="date-controls">
+        <button type="button" id="previous" aria-label="Período anterior">‹</button>
+        <span id="date-range" aria-live="polite"></span>
+        <button type="button" id="next" aria-label="Período siguiente">›</button>
+      </div>
+    </div>
+    <dl class="stat-grid">
+      <div class="stat"><dt>Errores</dt><dd id="metric-errors">0</dd></div>
+      <div class="stat"><dt>Hechos</dt><dd id="metric-did">0</dd></div>
+      <div class="stat"><dt>Don’t</dt><dd id="metric-dont">0</dd></div>
+      <div class="stat"><dt>Con demora</dt><dd id="metric-stale">0</dd></div>
+      <div class="stat"><dt>Cumplimiento</dt><dd id="metric-rate">—</dd></div>
+    </dl>
+    <p class="metric-note">Estado actual de los registros creados en el período. Las semanas empiezan el lunes.</p>
+  </section>
+
+  <section aria-labelledby="board-title">
+    <div class="board-top">
+      <h2 id="board-title" tabindex="-1">Tablero actual</h2>
+      <div class="toolbar">
+        <select class="select-field" id="area-filter" aria-label="Filtrar por área"></select>
+        <button class="control" type="button" id="area-toggle" aria-controls="area-form" aria-expanded="false">+ Nueva área</button>
+      </div>
+    </div>
+    <form id="area-form" class="area-form" hidden>
+      <label for="area-name">Nombre del área</label>
+      <input class="text-field" id="area-name" required maxlength="40" autocomplete="off" placeholder="Ej. Trabajo">
+      <button class="control" type="submit">Crear área</button>
+      <button class="control" type="button" id="area-cancel">Cancelar</button>
+      <p id="area-error" role="status" hidden></p>
+    </form>
+    <div class="board" id="board">
+      <section class="column" data-column="could" aria-labelledby="could-title">
+        <div class="column-head"><h2 id="could-title">Could</h2><span class="count">0</span></div>
+        <ul class="cards" tabindex="0" aria-label="Registros en Could"></ul>
+        <form class="add-form">
+          <input class="text-field" required maxlength="180" autocomplete="off" aria-label="Añadir registro a Could" placeholder="+ Añadir y pulsar Enter">
+          <div class="add-task-fields">
+            <label>Área <select class="select-field" name="areaId" aria-label="Área del nuevo registro en Could"></select></label>
+            <label>Libro o curso <select class="select-field" name="learningId" aria-label="Libro o curso del nuevo registro en Could"></select></label>
+          </div>
+        </form>
+      </section>
+      <section class="column" data-column="should" aria-labelledby="should-title">
+        <div class="column-head"><h2 id="should-title">Should</h2><span class="count">0</span></div>
+        <ul class="cards" tabindex="0" aria-label="Registros en Should"></ul>
+        <form class="add-form">
+          <input class="text-field" required maxlength="180" autocomplete="off" aria-label="Añadir registro a Should" placeholder="+ Añadir y pulsar Enter">
+          <div class="add-task-fields">
+            <label>Área <select class="select-field" name="areaId" aria-label="Área del nuevo registro en Should"></select></label>
+            <label>Libro o curso <select class="select-field" name="learningId" aria-label="Libro o curso del nuevo registro en Should"></select></label>
+          </div>
+        </form>
+      </section>
+      <section class="column" data-column="dont" aria-labelledby="dont-title">
+        <div class="column-head"><h2 id="dont-title">Don’t</h2><span class="count">0</span></div>
+        <ul class="cards" tabindex="0" aria-label="Registros en Don’t"></ul>
+      </section>
+    </div>
+    <p class="board-note">Los pendientes pasan a Don’t al comenzar el día siguiente. Usa «Opciones» en una tarjeta para cambiar su área o moverla.</p>
+  </section>
+  <section class="learning-section" id="learning-board" aria-labelledby="learning-board-title">
+    <div class="board-top">
+      <h2 id="learning-board-title">Libros y cursos</h2>
+      <div class="toolbar">
+        <button class="control" type="button" data-add-learning="book">+ Añadir libro</button>
+        <button class="control" type="button" data-add-learning="course">+ Añadir curso</button>
+      </div>
+    </div>
+    <a class="jump learning-summary" href="#learning-view" id="learning-board-summary"></a>
+    <form class="learning-form" id="learning-form" hidden>
+      <p class="learning-form-context" id="learning-form-context" hidden></p>
+      <div class="learning-fields">
+        <label>Título <input class="text-field" name="title" required maxlength="180"></label>
+        <label>Tema (opcional) <input class="text-field" name="topic" list="learning-topics" maxlength="60"></label>
+        <label id="learning-date-field">Fecha <input class="text-field" name="date" type="date" required></label>
+      </div>
+      <div class="learning-actions">
+        <label id="learning-completed-field"><input type="checkbox" name="completed"> Ya lo terminé en esta fecha</label>
+        <button class="control" type="submit" id="learning-form-submit">Añadir</button>
+        <button class="control" type="button" id="learning-form-cancel">Cancelar</button>
+      </div>
+      <datalist id="learning-topics"></datalist>
+    </form>
+    <div class="learning-grid">
+      <div class="learning-group">
+        <h3>Libros</h3><div class="learning-list" id="learning-books"></div>
+        <nav class="learning-pagination" data-learning-pagination="book" aria-label="Páginas de libros" hidden></nav>
+      </div>
+      <div class="learning-group">
+        <h3>Cursos</h3><div class="learning-list" id="learning-courses"></div>
+        <nav class="learning-pagination" data-learning-pagination="course" aria-label="Páginas de cursos" hidden></nav>
+      </div>
+    </div>
+    <details class="learning-completed" id="learning-completed" hidden>
+      <summary>Completados <span id="learning-completed-count"></span></summary>
+      <div class="learning-list" id="learning-finished"></div>
+      <nav class="learning-pagination" data-learning-pagination="completed" aria-label="Páginas de completados" hidden></nav>
+    </details>
+  </section>
+  <section class="analysis" id="analysis" aria-labelledby="analysis-title">
+    <h2 id="analysis-title">Análisis visual</h2>
+    <p class="analysis-intro">La evolución y las áreas usan el período de las métricas. El filtro de área se aplica a todo el panel.</p>
+    <div class="legend" aria-label="Leyenda">
+      <span><i class="chart-did"></i>Hechos</span>
+      <span><i class="chart-dont"></i>Don’t</span>
+      <span><i class="chart-open"></i>Pendientes</span>
+      <span><i class="chart-sleep"></i>Pospuestos</span>
+    </div>
+    <div class="analysis-grid">
+      <section class="chart-panel" aria-labelledby="trend-title">
+        <h3 id="trend-title">Evolución de los registros</h3>
+        <p>Cuándo se crearon y en qué estado están hoy.</p>
+        <div id="trend-chart"></div>
+      </section>
+      <section class="chart-panel" aria-labelledby="areas-title">
+        <h3 id="areas-title">Resultados por área</h3>
+        <p>Áreas ordenadas por cantidad de errores.</p>
+        <div id="areas-chart"></div>
+      </section>
+    </div>
+    <section class="chart-panel projection" aria-labelledby="projection-title">
+      <h3 id="projection-title">Tu ritmo frente a una meta</h3>
+      <p id="projection-base">Agrega registros y márcalos como Hecho o Don’t para ver la proyección.</p>
+      <div id="projection-content" hidden>
+        <div class="projection-controls">
+          <label class="goal-control" for="projection-goal">
+            Meta de cumplimiento
+            <input id="projection-goal" type="range" min="0" max="100" step="5" value="80">
+            <output id="goal-value" for="projection-goal">80 %</output>
+          </label>
+          <div id="projection-horizons" class="periods" role="group" aria-label="Horizonte de proyección">
+            <button type="button" data-horizon="30">30 días</button>
+            <button type="button" data-horizon="90">90 días</button>
+            <button type="button" data-horizon="365">1 año</button>
+          </div>
+        </div>
+        <div class="projection-plot">
+          <canvas id="projection-chart" aria-hidden="true"></canvas>
+          <div class="projection-points" id="projection-points" role="group" aria-label="Puntos de la proyección"></div>
+          <div class="projection-tooltip" id="projection-tooltip" aria-hidden="true" hidden>
+            <strong id="projection-point-date"></strong>
+            <dl>
+              <dt>A tu ritmo</dt><dd id="projection-point-pace"></dd>
+              <dt>Con la meta</dt><dd id="projection-point-goal"></dd>
+              <dt>Diferencia</dt><dd id="projection-point-gap"></dd>
+            </dl>
+          </div>
+        </div>
+        <p id="projection-inspect-help">Pasa el cursor por el gráfico o toca un punto para ver el detalle. Puedes usar las flechas del teclado al enfocar un punto.</p>
+        <div class="projection-detail" aria-live="polite">
+          <strong id="projection-summary-date"></strong>
+          <dl class="projection-results">
+            <div class="stat result-current"><dt>Hechos a tu ritmo</dt><dd id="pace-total"></dd></div>
+            <div class="stat result-goal"><dt>Hechos con la meta</dt><dd id="goal-total"></dd></div>
+            <div class="stat"><dt>Diferencia de hechos</dt><dd id="projection-gap"></dd></div>
+          </dl>
+        </div>
+        <p>Estimaciones redondeadas con el mismo volumen diario. Cumplimiento = Hechos ÷ (Hechos + Don’t).</p>
+      </div>
+    </section>
+  </section>
+  </div>
+  <section id="patterns-view" role="tabpanel" aria-labelledby="patterns-tab" hidden>
+    <div class="board-top">
+      <h2>Actividades que se repiten</h2>
+      <div class="periods" role="group" aria-label="Período de patrones">
+        <button type="button" data-pattern-days="30" aria-pressed="true">30 días</button>
+        <button type="button" data-pattern-days="90" aria-pressed="false">90 días</button>
+      </div>
+    </div>
+    <p class="patterns-intro">Una actividad aparece cuando la registras en dos días distintos dentro de la misma área. Para agrupar por nombre, se omite el NRC de cuatro dígitos al inicio del título.</p>
+    <details class="pattern-tools" id="pattern-tools">
+      <summary>Vincular nombres de una misma actividad</summary>
+      <form class="pattern-link-form" id="pattern-link-form">
+        <label>Área <select class="select-field" id="pattern-area"></select></label>
+        <label>Variante <select class="select-field" id="pattern-source" required></select></label>
+        <label>Nombre principal <select class="select-field" id="pattern-target" required></select></label>
+        <button class="control" id="pattern-link-submit" type="submit" disabled>Vincular</button>
+      </form>
+      <p class="pattern-meta" id="pattern-link-hint">Elige dos nombres existentes de la misma área.</p>
+      <ul class="pattern-links" id="pattern-links" aria-label="Nombres vinculados en el área"></ul>
+    </details>
+    <p class="patterns-empty" id="patterns-empty" role="status" hidden>Aún no hay actividades repetidas en este período.</p>
+    <div class="pattern-list" id="pattern-list"></div>
+  </section>
+  <section id="learning-view" role="tabpanel" aria-labelledby="learning-tab" hidden>
+    <div class="board-top">
+      <h2>Mi aprendizaje · Últimos 90 días</h2>
+      <button class="control" id="learning-to-board" type="button">Ver libros y cursos en Tablero</button>
+    </div>
+    <dl class="learning-overview-stats">
+      <div class="stat"><dt>Libros terminados</dt><dd id="learning-book-count">0</dd></div>
+      <div class="stat"><dt>Cursos completados</dt><dd id="learning-course-count">0</dd></div>
+      <div class="stat"><dt>Días de lectura</dt><dd id="learning-reading-days">0</dd></div>
+      <div class="stat"><dt>Días de curso</dt><dd id="learning-course-days">0</dd></div>
+    </dl>
+    <section class="chart-panel" aria-labelledby="learning-topic-title">
+      <h3 id="learning-topic-title">Actividad por tema</h3>
+      <p>Un día cuenta una sola vez por tema, aunque avances en varios libros o cursos.</p>
+      <div id="learning-topic-summary"></div>
+    </section>
+  </section>
+  <span class="sr-only" id="announcement" role="status"></span>
+</main>
+
+<template id="learning-pagination-template">
+  <button class="control" type="button" data-page-step="-1">Anterior</button>
+  <span role="status"></span>
+  <button class="control" type="button" data-page-step="1">Siguiente</button>
+</template>
+<template id="learning-template">
+  <article class="learning-card" tabindex="-1">
+    <h4></h4>
+    <div class="learning-labels"><span class="learning-status"></span><span class="learning-topic" hidden></span><span class="learning-inactive" hidden></span></div>
+    <p class="learning-meta learning-last"></p>
+    <label class="learning-today"><input type="checkbox"><span></span></label>
+    <p class="learning-help learning-linked-note" hidden>El avance de hoy viene de un compromiso marcado como Hecho.</p>
+    <div class="learning-actions">
+      <button class="control learning-plan" type="button">Añadir compromiso</button>
+      <button class="control learning-finish" type="button"></button>
+      <button class="control learning-edit" type="button">Editar</button>
+    </div>
+    <form class="learning-actions learning-plan-form" hidden>
+      <input class="text-field" name="task" aria-label="Nombre del compromiso" maxlength="180" required>
+      <select class="select-field" name="column" aria-label="Columna del compromiso">
+        <option value="could">Could</option><option value="should" selected>Should</option>
+      </select>
+      <select class="select-field" name="areaId" aria-label="Área del compromiso"></select>
+      <button class="control" type="submit">Añadir</button>
+    </form>
+    <details class="learning-history">
+      <summary>Ver historial</summary>
+      <ul></ul>
+      <form class="learning-actions learning-note-form" hidden>
+        <input class="text-field" name="note" aria-label="Nota del avance de hoy" placeholder="Página, lección o nota" maxlength="160">
+        <button class="control" type="submit">Guardar nota</button>
+      </form>
+    </details>
+  </article>
+</template>
+<template id="pattern-template">
+  <article class="pattern-card">
+    <h3></h3>
+    <p class="pattern-meta"></p>
+    <p class="pattern-meta pattern-nrcs" hidden></p>
+    <dl class="pattern-stats">
+      <div class="stat"><dt>Días con registro</dt><dd class="pattern-days"></dd></div>
+      <div class="stat"><dt>Días por semana</dt><dd class="pattern-rate"></dd></div>
+      <div class="stat"><dt>Hechos / registros</dt><dd class="pattern-done"></dd></div>
+    </dl>
+    <ul class="pattern-weekdays" aria-label="Días con registro por día de la semana"></ul>
+    <p class="pattern-recent"></p>
+  </article>
+</template>
+<template id="card-template">
+  <li class="card" draggable="true">
+    <div class="card-main">
+      <button class="card-name" type="button"></button>
+      <div>
+        <button class="did icon" type="button">✓ Hecho</button>
+        <button class="options-toggle icon" type="button" aria-expanded="false">Opciones</button>
+      </div>
+    </div>
+    <div class="card-meta">
+      <time></time>
+      <span class="chip area-chip" hidden></span>
+      <button class="card-learning-chip" type="button" hidden></button>
+      <span class="chip stale" hidden>Con demora</span>
+      <span class="chip sleeping" hidden></span>
+    </div>
+    <button class="sleep icon" type="button">Sleep on it (+1 día)</button>
+    <div class="card-options" hidden>
+      <label>Área<select class="select-field card-area"></select></label>
+      <label>Mover a<select class="select-field card-column"></select></label>
+      <label class="card-learning-field">Vincular a libro o curso<select class="select-field card-learning"></select></label>
+      <button class="remove control" type="button">Eliminar</button>
+      <form class="area-form card-area-form" hidden>
+        <input class="text-field" name="area" aria-label="Nombre de la nueva área" required maxlength="40" autocomplete="off" placeholder="Nombre del área">
+        <button class="control" type="submit">Crear y asignar</button>
+        <button class="control area-cancel" type="button">Cancelar</button>
+        <p class="area-error" role="status" hidden></p>
+      </form>
+    </div>
+  </li>
+</template>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script>
+'use strict';
+const CREATE_AREA = 'create-area';
+const LEARNING_PAGE_SIZE = 3;
+const columns = { could: 'Could', should: 'Should', dont: 'Don’t' };
+const periods = [...document.querySelectorAll('[data-period]')];
+const shortDate = new Intl.DateTimeFormat('es-EC', { day: 'numeric', month: 'short', year: 'numeric' });
+const dateWithMonth = new Intl.DateTimeFormat('es-EC', { month: 'long', year: 'numeric' });
+const dayLabel = new Intl.DateTimeFormat('es-EC', { day: 'numeric', month: 'short' });
+const monthLabel = new Intl.DateTimeFormat('es-EC', { month: 'short' });
+const numberLabel = new Intl.NumberFormat('es-EC');
+const weeklyRateLabel = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 1 });
+const weekdays = [
+  ['Lun', 'Lunes'], ['Mar', 'Martes'], ['Mié', 'Miércoles'], ['Jue', 'Jueves'],
+  ['Vie', 'Viernes'], ['Sáb', 'Sábado'], ['Dom', 'Domingo']
+];
+const chartStatuses = { did: 'Hechos', dont: 'Don’t', open: 'Pendientes', sleep: 'Pospuestos' };
+const $ = (selector) => document.querySelector(selector);
+let state = { areas: [], items: [], learning: [] };
+let period = 'month';
+let offset = 0;
+let areaFilter = '';
+let draggedId = null;
+let horizon = 90;
+let projection = null;
+let projectionPinned = null;
+let projectionPreview = null;
+let patternDays = 30;
+const learningGroups = {
+  book: { list: '#learning-books', empty: 'Sin libros activos.', page: 0 },
+  course: { list: '#learning-courses', empty: 'Sin cursos activos.', page: 0 },
+  completed: { list: '#learning-finished', empty: '', page: 0 }
+};
+const learningLocations = new Map();
+
+function announce(message) {
+  $('#announcement').textContent = message;
+}
+
+function dayBoundary(timestamp, days) {
+  const date = new Date(timestamp);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days).getTime();
+}
+
+function localDay(timestamp) {
+  const date = new Date(timestamp);
+  const parts = [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+  return parts.map((part) => String(part).padStart(2, '0')).join('-');
+}
+
+function daysBetween(start, end) {
+  return (Date.parse(end) - Date.parse(start)) / 86400000;
+}
+
+function learningDate(date) {
+  return shortDate.format(new Date(date + 'T12:00:00'));
+}
+
+function learningActivity() {
+  const activity = new Map();
+  for (const entry of state.learning) {
+    const days = new Map(Object.entries(entry.logs).map(([date, note]) => [date, { note, linked: false }]));
+    activity.set(entry.id, days);
+  }
+  for (const task of state.items) {
+    const days = activity.get(task.learningId);
+    if (!days || task.column !== 'did' || !task.doneOn) continue;
+    const date = task.doneOn;
+    days.set(date, { note: days.get(date)?.note ?? '', linked: true });
+  }
+  return activity;
+}
+
+function learningStats(entries, activity, now) {
+  const today = localDay(now);
+  const start = localDay(dayBoundary(now, -89));
+  const counts = { book: 0, course: 0 };
+  const active = { book: new Set(), course: new Set() };
+  const topics = new Map();
+  const inRange = (date) => date && date >= start && date <= today;
+  for (const entry of entries) {
+    const dates = [...activity.get(entry.id).keys()].filter(inRange);
+    const completed = inRange(entry.completedOn);
+    if (completed) counts[entry.type]++;
+    for (const date of dates) active[entry.type].add(date);
+    const tracked = entry.topic && !entry.completedOn;
+    if (!completed && !dates.length && !tracked) continue;
+    const label = entry.topic || 'Sin tema';
+    const key = entry.topic.toLocaleLowerCase('es');
+    if (!topics.has(key)) topics.set(key, { label, days: new Set(), book: 0, course: 0, open: [] });
+    const topic = topics.get(key);
+    if (completed) topic[entry.type]++;
+    if (tracked) topic.open.push(entry.title);
+    for (const date of dates) topic.days.add(date);
+  }
+  return { counts, active, topics: [...topics.values()].sort((a, b) => b.days.size - a.days.size || a.label.localeCompare(b.label, 'es')) };
+}
+
+function renderLearningSummary(stats) {
+  const { counts, active, topics } = stats;
+  $('#learning-board-summary').textContent = 'Últimos 90 días · Libros terminados: ' + counts.book + ' · Cursos completados: ' + counts.course;
+  $('#learning-book-count').textContent = counts.book;
+  $('#learning-course-count').textContent = counts.course;
+  $('#learning-reading-days').textContent = active.book.size;
+  $('#learning-course-days').textContent = active.course.size;
+  const summary = $('#learning-topic-summary');
+  summary.replaceChildren();
+  if (!topics.length) {
+    const empty = document.createElement('p');
+    empty.textContent = 'Aún no hay avances ni finalizaciones en este período.';
+    summary.append(empty);
+    return;
+  }
+  const scale = Math.max(1, ...topics.map((topic) => topic.days.size));
+  for (const topic of topics) {
+    const row = document.createElement('div');
+    row.className = 'learning-topic-row';
+    const heading = document.createElement('strong');
+    heading.textContent = topic.label;
+    const bar = document.createElement('div');
+    bar.className = 'track';
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = document.createElement('span');
+    fill.style.width = (100 * topic.days.size / scale) + '%';
+    bar.append(fill);
+    const figures = document.createElement('p');
+    figures.textContent = 'Días con actividad: ' + topic.days.size + ' · Libros terminados: ' + topic.book + ' · Cursos completados: ' + topic.course;
+    row.append(heading, bar, figures);
+    if (topic.open.length) {
+      const tracked = document.createElement('p');
+      tracked.textContent = 'En seguimiento: ' + topic.open.join(' · ');
+      row.append(tracked);
+    }
+    summary.append(row);
+  }
+}
+
+function focusLearning(id, selector) {
+  let card = document.getElementById('learning-' + id);
+  const location = learningLocations.get(id);
+  if (!card && location) {
+    learningGroups[location.group].page = location.page;
+    renderLearning();
+    card = document.getElementById('learning-' + id);
+  }
+  if (!card) return;
+  if (card.closest('#learning-completed')) $('#learning-completed').open = true;
+  const target = selector && card.querySelector(selector);
+  (target && !target.disabled ? target : card).focus();
+}
+
+function saveLearningEntry(entry, message, selector) {
+  save();
+  render();
+  focusLearning(entry.id, selector);
+  announce(message);
+}
+
+function makeLearningCard(entry, days, today, historyOpen) {
+  const card = $('#learning-template').content.firstElementChild.cloneNode(true);
+  card.id = 'learning-' + entry.id;
+  const book = entry.type === 'book';
+  const complete = Boolean(entry.completedOn);
+  const dates = [...days.keys()].filter((date) => date <= today).sort().reverse();
+  const last = dates[0] ?? entry.startedOn;
+  const idle = daysBetween(last, today);
+  card.querySelector('h4').textContent = entry.title;
+  card.querySelector('.learning-status').textContent = complete ? (book ? 'Libro completado' : 'Curso completado')
+    : dates.some((date) => date > entry.startedOn) ? 'En progreso' : 'Empezado';
+  const topic = card.querySelector('.learning-topic');
+  topic.hidden = !entry.topic;
+  topic.textContent = entry.topic;
+  const inactive = card.querySelector('.learning-inactive');
+  inactive.hidden = complete || idle < 14;
+  inactive.textContent = 'Sin actividad · ' + idle + ' días';
+  card.querySelector('.learning-last').textContent = complete ? 'Finalizado: ' + learningDate(entry.completedOn)
+    : dates.length ? 'Último avance: ' + (last === today ? 'hoy' : learningDate(last))
+    : 'Fecha de inicio: ' + learningDate(entry.startedOn);
+
+  const daily = card.querySelector('.learning-today');
+  const check = daily.querySelector('input');
+  daily.hidden = complete;
+  daily.querySelector('span').textContent = book ? 'Leí hoy' : 'Avancé hoy';
+  check.setAttribute('aria-label', (book ? 'Leí hoy: ' : 'Avancé hoy: ') + entry.title);
+  check.checked = days.has(today);
+  check.disabled = Boolean(days.get(today)?.linked);
+  card.querySelector('.learning-linked-note').hidden = complete || !check.disabled;
+  check.addEventListener('change', () => {
+    if (check.checked) entry.logs[today] = '';
+    else delete entry.logs[today];
+    saveLearningEntry(entry, check.checked ? 'Avance registrado.' : 'Avance de hoy retirado.', '.learning-today input');
+  });
+
+  const finish = card.querySelector('.learning-finish');
+  finish.textContent = complete ? 'Reabrir' : book ? 'Completar libro' : 'Completar curso';
+  finish.addEventListener('click', () => {
+    entry.completedOn = complete ? '' : localDay(Date.now());
+    saveLearningEntry(entry, complete ? 'Registro reabierto.' : 'Finalización registrada.', '.learning-finish');
+  });
+  const edit = card.querySelector('.learning-edit');
+  edit.addEventListener('click', () => openLearningForm(entry.type, edit, { entry }));
+
+  const history = card.querySelector('.learning-history');
+  history.open = historyOpen;
+  const list = history.querySelector('ul');
+  for (const date of dates) {
+    const row = document.createElement('li');
+    const { note, linked } = days.get(date);
+    row.textContent = [learningDate(date), note, linked ? 'Compromiso hecho' : ''].filter(Boolean).join(' · ');
+    list.append(row);
+  }
+  if (!dates.length) {
+    const empty = document.createElement('li');
+    empty.textContent = 'Todavía no hay avances registrados.';
+    list.append(empty);
+  }
+  const noteForm = card.querySelector('.learning-note-form');
+  noteForm.hidden = complete || !days.has(today);
+  noteForm.elements.note.value = days.get(today)?.note ?? '';
+  noteForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const note = noteForm.elements.note.value.trim();
+    if (note || !days.get(today)?.linked || Object.hasOwn(entry.logs, today)) entry.logs[today] = note;
+    saveLearningEntry(entry, 'Nota guardada.', '.learning-note-form input');
+  });
+
+  const plan = card.querySelector('.learning-plan');
+  const planForm = card.querySelector('.learning-plan-form');
+  const learningArea = state.areas.find(({ name }) => name.localeCompare('Aprendizaje', 'es', { sensitivity: 'base' }) === 0);
+  const planArea = planForm.elements.areaId;
+  areaOptions(planArea, 'Sin área', learningArea?.id);
+  if (!learningArea) {
+    planArea.add(new Option('Aprendizaje (crear área)', CREATE_AREA));
+    planArea.value = CREATE_AREA;
+  }
+  plan.hidden = complete;
+  plan.setAttribute('aria-expanded', 'false');
+  plan.addEventListener('click', () => {
+    planForm.hidden = !planForm.hidden;
+    plan.setAttribute('aria-expanded', !planForm.hidden);
+    if (!planForm.hidden) {
+      planForm.elements.task.value ||= (book ? 'Leer ' : 'Avanzar en ') + entry.title.slice(0, 165);
+      planForm.elements.task.focus();
+    }
+  });
+  planForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = planForm.elements.task.value.trim();
+    if (!name) return;
+    let areaId = planArea.value;
+    if (areaId === CREATE_AREA) {
+      const area = { id: crypto.randomUUID(), name: 'Aprendizaje' };
+      state.areas.push(area);
+      areaId = area.id;
+      areaOptions($('#area-filter'), 'Todas las áreas', areaFilter);
+    }
+    const now = Date.now();
+    const column = planForm.elements.column.value;
+    const item = { id: crypto.randomUUID(), name, column, created: now, opened: now, areaId, learningId: entry.id };
+    state.items.push(item);
+    save();
+    render(now);
+    if (matchesArea(item)) focusCard(item.id);
+    else focusLearning(entry.id, '.learning-plan');
+    announce('Compromiso añadido a ' + columns[column] + (matchesArea(item) ? '.' : '. Cambia el filtro de áreas para verlo.'));
+  });
+  return card;
+}
+
+function renderLearning(now = Date.now()) {
+  const activity = learningActivity();
+  const today = localDay(now);
+  const openHistory = new Set([...document.querySelectorAll('.learning-history[open]')].map((details) => details.closest('.learning-card').id));
+  const lists = { book: [], course: [], completed: [] };
+  const recentDate = (entry) => entry.completedOn || [...activity.get(entry.id).keys()].sort().at(-1) || entry.startedOn;
+  const entries = [...state.learning].sort((a, b) => recentDate(b).localeCompare(recentDate(a)));
+  for (const entry of entries) lists[entry.completedOn ? 'completed' : entry.type].push(entry);
+  learningLocations.clear();
+  for (const [type, group] of Object.entries(learningGroups)) {
+    const items = lists[type];
+    const pages = Math.max(1, Math.ceil(items.length / LEARNING_PAGE_SIZE));
+    group.page = Math.min(group.page, pages - 1);
+    items.forEach((entry, index) => learningLocations.set(entry.id, { group: type, page: Math.floor(index / LEARNING_PAGE_SIZE) }));
+    const start = group.page * LEARNING_PAGE_SIZE;
+    const cards = items.slice(start, start + LEARNING_PAGE_SIZE).map((entry) =>
+      makeLearningCard(entry, activity.get(entry.id), today, openHistory.has('learning-' + entry.id)));
+    const container = $(group.list);
+    container.replaceChildren(...cards);
+    if (!items.length && group.empty) {
+      const empty = document.createElement('p');
+      empty.className = 'learning-meta';
+      empty.textContent = group.empty;
+      container.append(empty);
+    }
+    const navigation = group.navigation;
+    navigation.hidden = pages === 1;
+    navigation.querySelector('[data-page-step="-1"]').disabled = group.page === 0;
+    navigation.querySelector('[data-page-step="1"]').disabled = group.page === pages - 1;
+    navigation.querySelector('[role="status"]').textContent = 'Página ' + (group.page + 1) + ' de ' + pages;
+  }
+  $('#learning-completed').hidden = lists.completed.length === 0;
+  $('#learning-completed-count').textContent = '(' + lists.completed.length + ')';
+  const suggestions = [...new Set(state.learning.map(({ topic }) => topic).filter(Boolean))].sort();
+  $('#learning-topics').replaceChildren(...suggestions.map((topic) => new Option(topic, topic)));
+  renderLearningSummary(learningStats(state.learning, activity, now));
+}
+
+for (const [type, group] of Object.entries(learningGroups)) {
+  const navigation = $('[data-learning-pagination="' + type + '"]');
+  group.navigation = navigation;
+  navigation.append($('#learning-pagination-template').content.cloneNode(true));
+  navigation.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-page-step]');
+    if (!button || button.disabled) return;
+    group.page += Number(button.dataset.pageStep);
+    renderLearning();
+    if (button.disabled) navigation.querySelector('button:not(:disabled)')?.focus();
+  });
+}
+
+function patternName(title) {
+  const name = title.trim().replace(/\s+/g, ' ').normalize('NFC');
+  const prefix = /^(\d{4}) (.+)$/.exec(name);
+  const label = prefix?.[2] ?? name;
+  return { label, key: label.toLocaleLowerCase('es'), nrc: prefix?.[1] };
+}
+
+function patternKey(areaId, name) {
+  return JSON.stringify([areaId, name]);
+}
+
+function findPatterns(items, now, days, links = []) {
+  const start = dayBoundary(now, 1 - days);
+  const groups = new Map();
+  const aliases = new Map(links.map((link) => [patternKey(link.areaId, link.source), link]));
+  for (const item of items) {
+    if (item.created < start || item.created > now) continue;
+    const activity = patternName(item.name);
+    const areaId = item.areaId || '';
+    const alias = aliases.get(patternKey(areaId, activity.key));
+    const key = patternKey(areaId, alias?.target ?? activity.key);
+    const name = alias?.targetLabel ?? activity.label;
+    if (!groups.has(key)) groups.set(key, { name, areaId, latest: item.created, dates: new Set(), nrcs: new Set(), total: 0, done: 0 });
+    const group = groups.get(key);
+    group.dates.add(dayBoundary(item.created, 0));
+    if (activity.nrc) group.nrcs.add(activity.nrc);
+    group.total++;
+    if (item.column === 'did') group.done++;
+    if (item.created > group.latest) {
+      group.latest = item.created;
+      group.name = name;
+    }
+  }
+  return [...groups.values()].filter(({ dates }) => dates.size >= 2)
+    .sort((a, b) => b.dates.size - a.dates.size || b.latest - a.latest || a.name.localeCompare(b.name, 'es'));
+}
+
+function renderPatterns(now = Date.now()) {
+  if ($('#patterns-view').hidden) return;
+  const patterns = findPatterns(state.items, now, patternDays, state.patternLinks);
+  const areaNames = new Map(state.areas.map(({ id, name }) => [id, name]));
+  $('#patterns-empty').hidden = patterns.length > 0;
+  const cards = document.createDocumentFragment();
+  for (const pattern of patterns) {
+    const card = $('#pattern-template').content.firstElementChild.cloneNode(true);
+    card.querySelector('h3').textContent = pattern.name;
+    card.querySelector('.pattern-meta').textContent = areaNames.get(pattern.areaId) ?? 'Sin área';
+    const nrcs = card.querySelector('.pattern-nrcs');
+    nrcs.hidden = pattern.nrcs.size === 0;
+    nrcs.textContent = 'NRC: ' + [...pattern.nrcs].sort().join(', ');
+    card.querySelector('.pattern-days').textContent = pattern.dates.size;
+    card.querySelector('.pattern-rate').textContent = weeklyRateLabel.format(7 * pattern.dates.size / patternDays);
+    card.querySelector('.pattern-done').textContent = pattern.done + ' / ' + pattern.total;
+    card.querySelector('.pattern-recent').textContent = 'Último registro: ' + shortDate.format(pattern.latest);
+    const counts = Array(7).fill(0);
+    for (const date of pattern.dates) counts[(new Date(date).getDay() + 6) % 7]++;
+    const maximum = Math.max(...counts);
+    const week = card.querySelector('.pattern-weekdays');
+    weekdays.forEach(([label, fullLabel], index) => {
+      const count = counts[index];
+      const day = document.createElement('li');
+      day.classList.toggle('most-common', count === maximum);
+      const short = document.createElement('span');
+      short.textContent = label;
+      short.setAttribute('aria-hidden', 'true');
+      const full = document.createElement('span');
+      full.className = 'sr-only';
+      full.textContent = fullLabel + ' ';
+      const value = document.createElement('strong');
+      value.textContent = count;
+      day.append(short, full, value);
+      week.append(day);
+    });
+    cards.append(card);
+  }
+  $('#pattern-list').replaceChildren(cards);
+  if ($('#pattern-tools').open) renderPatternTools();
+}
+
+function renderPatternTools() {
+  const area = $('#pattern-area');
+  areaOptions(area, 'Sin área', area.value);
+  const links = (state.patternLinks ?? []).filter((link) => link.areaId === area.value);
+  const aliases = new Set(links.map((link) => link.source));
+  const names = new Map();
+  for (const item of state.items) {
+    if ((item.areaId || '') !== area.value) continue;
+    const activity = patternName(item.name);
+    if (!aliases.has(activity.key)) names.set(activity.key, activity.label);
+  }
+  for (const { target, targetLabel } of links) names.set(target, targetLabel);
+  const sortedNames = [...names].sort((a, b) => a[1].localeCompare(b[1], 'es'));
+  for (const select of [$('#pattern-source'), $('#pattern-target')]) {
+    const previous = select.value;
+    select.replaceChildren(new Option('Selecciona un nombre', ''));
+    for (const [key, label] of sortedNames) select.add(new Option(label, key));
+    select.value = names.has(previous) ? previous : '';
+    select.disabled = names.size < 2;
+  }
+  $('#pattern-link-hint').textContent = names.size < 2
+    ? 'Esta área necesita dos nombres distintos para crear un vínculo.'
+    : 'El nombre principal aparecerá en Mis patrones. El vínculo también se aplicará a futuros registros.';
+  updatePatternLinkButton();
+  const list = $('#pattern-links');
+  list.replaceChildren();
+  for (const link of links) {
+    const row = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = link.sourceLabel + ' → ' + link.targetLabel;
+    const remove = document.createElement('button');
+    remove.className = 'control';
+    remove.type = 'button';
+    remove.textContent = 'Desvincular';
+    remove.setAttribute('aria-label', 'Desvincular ' + link.sourceLabel);
+    remove.addEventListener('click', () => {
+      state.patternLinks = state.patternLinks.filter((candidate) => candidate !== link);
+      save();
+      renderPatterns();
+      area.focus();
+      announce('Variante desvinculada.');
+    });
+    row.append(label, remove);
+    list.append(row);
+  }
+}
+
+function updatePatternLinkButton() {
+  const source = $('#pattern-source').value;
+  const target = $('#pattern-target').value;
+  $('#pattern-link-submit').disabled = !source || !target || source === target;
+}
+
+function linkPatternNames(links, link) {
+  return [...links.map((existing) => existing.areaId === link.areaId && existing.target === link.source
+    ? { ...existing, target: link.target, targetLabel: link.targetLabel }
+    : existing), link];
+}
+
+$('#pattern-tools').addEventListener('toggle', (event) => {
+  if (event.target.open) renderPatternTools();
+});
+$('#pattern-area').addEventListener('change', renderPatternTools);
+$('#pattern-source').addEventListener('change', updatePatternLinkButton);
+$('#pattern-target').addEventListener('change', updatePatternLinkButton);
+$('#pattern-link-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if ($('#pattern-link-submit').disabled) return;
+  const source = $('#pattern-source');
+  const target = $('#pattern-target');
+  state.patternLinks = linkPatternNames(state.patternLinks ?? [], {
+    areaId: $('#pattern-area').value,
+    source: source.value,
+    sourceLabel: source.selectedOptions[0].text,
+    target: target.value,
+    targetLabel: target.selectedOptions[0].text
+  });
+  save();
+  renderPatterns();
+  (source.disabled ? $('#pattern-area') : source).focus();
+  announce('Nombres vinculados.');
+});
+
+function isPending(item) {
+  return item.column === 'could' || item.column === 'should';
+}
+
+function deadline(item) {
+  return item.deferredUntil ?? dayBoundary(item.opened ?? item.created, 1);
+}
+
+function isDeferred(item, now) {
+  return isPending(item) && item.deferredUntil > now;
+}
+
+function stale(item, now) {
+  return isPending(item) && !isDeferred(item, now) && now >= dayBoundary(item.created, 3);
+}
+
+function moveOverdue(now) {
+  let moved = 0;
+  for (const item of state.items) {
+    if (isPending(item) && now >= deadline(item)) {
+      item.previousColumn = item.column;
+      item.column = 'dont';
+      delete item.deferredUntil;
+      moved++;
+    }
+  }
+  if (moved) {
+    save();
+    announce(moved === 1 ? 'Un registro pasó a Don’t.' : moved + ' registros pasaron a Don’t.');
+  }
+  return moved > 0;
+}
+
+function periodBounds(now) {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const date = now.getDate();
+  if (period === 'day') {
+    return [new Date(year, month, date + offset), new Date(year, month, date + offset + 1)];
+  }
+  if (period === 'week') {
+    const monday = date - (now.getDay() + 6) % 7 + offset * 7;
+    return [new Date(year, month, monday), new Date(year, month, monday + 7)];
+  }
+  const months = period === 'quarter' ? 3 : 1;
+  const start = Math.floor(month / months) * months + offset * months;
+  return [new Date(year, start, 1), new Date(year, start + months, 1)];
+}
+
+function matchesArea(item) {
+  return !areaFilter || item.areaId === areaFilter;
+}
+
+function renderMetrics(now) {
+  const [start, end] = periodBounds(new Date(now));
+  const inclusiveEnd = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
+  if (period === 'day') $('#date-range').textContent = shortDate.format(start);
+  else if (period === 'month') $('#date-range').textContent = dateWithMonth.format(start);
+  else $('#date-range').textContent = shortDate.formatRange(start, inclusiveEnd);
+
+  for (const button of periods) button.setAttribute('aria-pressed', button.dataset.period === period);
+  $('#next').disabled = offset === 0;
+
+  const items = state.items.filter((item) => item.created >= start && item.created < end && matchesArea(item));
+  const counts = { did: 0, dont: 0, stale: 0 };
+  for (const item of items) {
+    if (item.column === 'did') counts.did++;
+    if (item.column === 'dont') counts.dont++;
+    if (stale(item, now)) counts.stale++;
+  }
+  const decided = counts.did + counts.dont;
+  for (const [metric, value] of Object.entries(counts)) $('#metric-' + metric).textContent = value;
+  $('#metric-errors').textContent = counts.dont + counts.stale;
+  $('#metric-rate').textContent = decided ? Math.round(100 * counts.did / decided) + ' %' : '—';
+  renderAnalysis(items, start, end, now);
+}
+
+function summarize(items, now) {
+  const counts = { did: 0, dont: 0, open: 0, sleep: 0 };
+  let errors = 0;
+  for (const item of items) {
+    const status = isPending(item) ? (isDeferred(item, now) ? 'sleep' : 'open') : item.column;
+    counts[status]++;
+    if (status === 'dont' || stale(item, now)) errors++;
+  }
+  return { counts, errors, total: items.length };
+}
+
+function trendRows(items, start, end, now) {
+  const rows = [];
+  for (let cursor = start; cursor < end;) {
+    const nextMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1).getTime();
+    const days = period === 'month' ? 7 - (cursor.getDay() + 6) % 7 : 1;
+    const boundary = period === 'quarter' ? nextMonth : dayBoundary(cursor, days);
+    const next = new Date(Math.min(end.getTime(), boundary));
+    const last = new Date(dayBoundary(next, -1));
+    let label = dayLabel.format(cursor);
+    if (period === 'quarter') label = monthLabel.format(cursor);
+    else if (cursor.getTime() !== last.getTime()) label = dayLabel.formatRange(cursor, last);
+    rows.push({ label, ...summarize(items.filter((item) => item.created >= cursor && item.created < next), now) });
+    cursor = next;
+  }
+  return rows;
+}
+
+function tableCell(row, tag, value) {
+  const cell = document.createElement(tag);
+  if (tag === 'th') cell.scope = 'row';
+  cell.textContent = value;
+  row.append(cell);
+  return cell;
+}
+
+function renderBars(container, rows, title, emptyText) {
+  const expanded = container.querySelector('details')?.open;
+  container.replaceChildren();
+  if (!rows.some(({ total }) => total)) {
+    const empty = document.createElement('p');
+    empty.textContent = emptyText;
+    container.append(empty);
+    return;
+  }
+  const table = document.createElement('table');
+  table.className = 'chart-table';
+  table.setAttribute('aria-label', title);
+  const body = table.createTBody();
+  const scale = Math.max(...rows.map(({ total }) => total));
+  const details = document.createElement('details');
+  details.open = Boolean(expanded);
+  const summary = document.createElement('summary');
+  summary.textContent = 'Ver cifras';
+  const values = document.createElement('table');
+  values.className = 'chart-table detail-counts';
+  values.setAttribute('aria-label', title + ', cifras');
+  const header = values.createTHead().insertRow();
+  for (const label of ['Grupo', ...Object.values(chartStatuses)]) {
+    tableCell(header, 'th', label).scope = 'col';
+  }
+  const valueRows = values.createTBody();
+  for (const { label, counts, total } of rows) {
+    const row = body.insertRow();
+    const valueRow = valueRows.insertRow();
+    tableCell(row, 'th', label);
+    tableCell(valueRow, 'th', label);
+    const bar = document.createElement('div');
+    bar.className = 'track';
+    const description = [];
+    for (const [key, text] of Object.entries(chartStatuses)) {
+      const count = counts[key];
+      tableCell(valueRow, 'td', count);
+      description.push(text + ' ' + count);
+      if (!count) continue;
+      const segment = document.createElement('span');
+      segment.className = 'segment chart-' + key;
+      segment.style.width = (100 * count / scale) + '%';
+      if (count / scale >= .13) segment.textContent = count;
+      bar.append(segment);
+    }
+    const cell = row.insertCell();
+    const accessible = document.createElement('span');
+    accessible.className = 'sr-only';
+    accessible.textContent = description.join(', ');
+    bar.setAttribute('aria-hidden', 'true');
+    bar.title = accessible.textContent;
+    cell.append(bar, accessible);
+    tableCell(row, 'td', total);
+  }
+  details.append(summary, values);
+  container.append(table, details);
+}
+
+function renderAnalysis(items, start, end, now) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = item.areaId || '';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  const areas = [...groups].map(([key, records]) => ({
+    label: state.areas.find(({ id }) => id === key)?.name ?? 'Sin área',
+    ...summarize(records, now)
+  }));
+  areas.sort((a, b) => b.errors - a.errors || b.total - a.total || a.label.localeCompare(b.label, 'es'));
+  renderBars($('#trend-chart'), trendRows(items, start, end, now), 'Evolución de los registros', 'No hay registros en este período.');
+  renderBars($('#areas-chart'), areas, 'Resultados por área', 'No hay áreas con registros en este período.');
+  renderProjection(now);
+}
+
+function renderProjection(now = Date.now()) {
+  const start = dayBoundary(now, -29);
+  const recent = state.items.filter((item) => item.created >= start && item.created <= now && matchesArea(item));
+  const { counts } = summarize(recent, now);
+  const decided = counts.did + counts.dont;
+  const goal = Number($('#projection-goal').value);
+  $('#goal-value').value = goal + ' %';
+  $('#projection-content').hidden = !decided;
+  if (!decided) {
+    projection = null;
+    projectionPinned = projectionPreview = null;
+    $('#projection-base').textContent = 'La proyección aparece cuando hay registros en Hechos o Don’t en los últimos 30 días.';
+    return;
+  }
+  const rate = Math.round(100 * counts.did / decided);
+  const offsets = { 30: [0, 7, 14, 21, 30], 90: [0, 15, 30, 45, 60, 75, 90], 365: [0, 60, 120, 180, 240, 300, 365] }[horizon];
+  if (projection?.horizon !== horizon) projectionPinned = projectionPreview = null;
+  projection = {
+    horizon,
+    points: offsets.map((day) => ({
+      day,
+      date: shortDate.format(dayBoundary(now, day)),
+      current: Math.round(day * counts.did / 30),
+      target: Math.round(day * decided * goal / 3000)
+    }))
+  };
+  const volume = numberLabel.format(decided) + (decided === 1 ? ' registro' : ' registros');
+  $('#projection-base').textContent = 'Últimos 30 días · ' + volume + ' en Hechos o Don’t · ' + rate + ' % de cumplimiento.';
+  for (const button of document.querySelectorAll('[data-horizon]')) {
+    button.setAttribute('aria-pressed', Number(button.dataset.horizon) === horizon);
+  }
+  const controls = $('#projection-points');
+  if (controls.dataset.pointHorizon !== String(horizon)) {
+    controls.dataset.pointHorizon = horizon;
+    controls.replaceChildren(...projection.points.map((_, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.index = index;
+      button.setAttribute('aria-describedby', 'projection-inspect-help');
+      button.addEventListener('pointerenter', () => inspectProjection(index));
+      button.addEventListener('focus', () => inspectProjection(index));
+      button.addEventListener('click', () => {
+        projectionPinned = index;
+        inspectProjection(index);
+      });
+      return button;
+    }));
+  }
+  projection.points.forEach((point, index) => {
+    controls.children[index].setAttribute('aria-label', projectionPointDate(point) + ', a tu ritmo ' + point.current + ', con la meta ' + point.target + ', diferencia ' + projectionGap(point));
+  });
+  const end = projection.points.at(-1);
+  $('#projection-summary-date').textContent = 'Al cabo de ' + (horizon === 365 ? '1 año' : horizon + ' días') + ' · ' + end.date;
+  $('#pace-total').textContent = numberLabel.format(end.current);
+  $('#goal-total').textContent = numberLabel.format(end.target);
+  $('#projection-gap').textContent = projectionGap(end);
+  inspectProjection(projectionPreview);
+}
+
+function projectionPointDate(point) {
+  return point.date + ' · ' + (point.day === 0 ? 'Hoy' : 'En ' + point.day + ' días');
+}
+
+function projectionGap(point) {
+  const gap = point.target - point.current;
+  return (gap > 0 ? '+' : '') + numberLabel.format(gap);
+}
+
+function inspectProjection(index = null) {
+  if (!projection) return;
+  projectionPreview = index;
+  const selected = index ?? projectionPinned;
+  const tooltip = $('#projection-tooltip');
+  tooltip.hidden = selected === null;
+  if (selected !== null) {
+    const point = projection.points[selected];
+    $('#projection-point-date').textContent = projectionPointDate(point);
+    $('#projection-point-pace').textContent = numberLabel.format(point.current);
+    $('#projection-point-goal').textContent = numberLabel.format(point.target);
+    $('#projection-point-gap').textContent = projectionGap(point);
+  }
+  for (const [i, button] of [...$('#projection-points').children].entries()) {
+    button.setAttribute('aria-pressed', i === projectionPinned);
+  }
+  drawProjection();
+}
+
+function drawProjection() {
+  if (!projection) return;
+  const canvas = $('#projection-chart');
+  const { width, height } = canvas.getBoundingClientRect();
+  if (!width || !height) return;
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(ratio, ratio);
+  ctx.font = '12px system-ui';
+  const { points, horizon: days } = projection;
+  const { current, target } = points.at(-1);
+  const step = Math.max(1, Math.ceil(Math.max(current, target) / 4));
+  const maximum = step * 4;
+  const left = ctx.measureText(numberLabel.format(maximum)).width + 13;
+  const right = width - 12;
+  const bottom = height - 27;
+  const top = 10;
+  const y = (value) => bottom - (bottom - top) * value / maximum;
+  const x = (day) => left + (right - left) * day / days;
+  const selected = projectionPreview ?? projectionPinned;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i <= 4; i++) {
+    const level = y(i * step);
+    ctx.fillStyle = '#5e6172';
+    ctx.fillText(numberLabel.format(i * step), left - 6, level);
+    ctx.strokeStyle = '#e5e2e8';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(left, level);
+    ctx.lineTo(right, level);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#eee6f4';
+  ctx.beginPath();
+  ctx.moveTo(left, bottom);
+  for (const point of points) ctx.lineTo(x(point.day), y(point.current));
+  for (const point of points.toReversed()) ctx.lineTo(x(point.day), y(point.target));
+  ctx.fill();
+  if (selected !== null) {
+    const point = points[selected];
+    const pointX = x(point.day);
+    ctx.strokeStyle = '#c7b9d5';
+    ctx.beginPath();
+    ctx.moveTo(pointX, top);
+    ctx.lineTo(pointX, bottom);
+    ctx.stroke();
+    positionProjectionTooltip(pointX, y(Math.max(point.current, point.target)), width, height);
+  }
+  for (const [key, color, dash] of [['current', '#40788b', []], ['target', '#70569b', [6, 4]]]) {
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.moveTo(left, bottom);
+    for (const point of points) ctx.lineTo(x(point.day), y(point[key]));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    points.forEach((point, i) => {
+      const size = i === selected ? 5 : 3;
+      ctx.beginPath();
+      if (key === 'target') ctx.rect(x(point.day) - size + 1, y(point[key]) - size + 1, size * 2 - 2, size * 2 - 2);
+      else ctx.arc(x(point.day), y(point[key]), size, 0, 2 * Math.PI);
+      ctx.fill();
+    });
+  }
+  ctx.fillStyle = '#5e6172';
+  const stride = Math.max(1, Math.ceil(58 * (points.length - 1) / (right - left)));
+  const controls = $('#projection-points').children;
+  points.forEach((point, index) => {
+    const coordinate = x(point.day);
+    const last = index === points.length - 1;
+    const from = index === 0 ? left - 8 : (x(points[index - 1].day) + coordinate) / 2;
+    const until = last ? right + 8 : (coordinate + x(points[index + 1].day)) / 2;
+    Object.assign(controls[index].style, {
+      left: from + 'px', width: (until - from) + 'px', top: '0', height: height + 'px'
+    });
+    if (index && !last && (index % stride || index + stride > points.length - 1)) return;
+    ctx.textAlign = !index ? 'left' : last ? 'right' : 'center';
+    const label = !index ? 'Hoy' : last && days === 365 ? '1 año' : '+' + point.day + ' d';
+    ctx.fillText(label, coordinate, height - 9);
+  });
+}
+
+function positionProjectionTooltip(x, y, width, height) {
+  const tooltip = $('#projection-tooltip');
+  const box = tooltip.getBoundingClientRect();
+  const padding = 6;
+  const gap = 12;
+  const maxLeft = width - box.width - padding;
+  const maxTop = height - box.height - padding;
+  let left;
+  let top = y - box.height / 2;
+  if (x + gap <= maxLeft) left = x + gap;
+  else if (x - gap - box.width >= padding) left = x - gap - box.width;
+  else {
+    left = x - box.width / 2;
+    top = y + gap <= maxTop ? y + gap : y - gap - box.height;
+  }
+  tooltip.style.left = Math.max(padding, Math.min(left, maxLeft)) + 'px';
+  tooltip.style.top = Math.max(padding, Math.min(top, maxTop)) + 'px';
+}
+
+function areaOptions(select, emptyLabel, selected) {
+  select.replaceChildren(new Option(emptyLabel, ''));
+  for (const area of state.areas) select.add(new Option(area.name, area.id));
+  select.value = selected || '';
+}
+
+function learningOptions(select, selected, keepExisting = false) {
+  select.replaceChildren(new Option('Sin vínculo', ''));
+  for (const [type, label] of [['book', 'Libros'], ['course', 'Cursos']]) {
+    const options = state.learning.filter((entry) => entry.type === type && (!entry.completedOn || (keepExisting && entry.id === selected)))
+      .sort((a, b) => a.title.localeCompare(b.title, 'es'));
+    if (!options.length) continue;
+    const group = document.createElement('optgroup');
+    group.label = label;
+    for (const entry of options) group.append(new Option(entry.title + (entry.completedOn ? ' (completado)' : ''), entry.id));
+    select.append(group);
+  }
+  const existing = state.learning.find((entry) => entry.id === selected);
+  select.value = existing && (!existing.completedOn || keepExisting) ? existing.id : '';
+}
+
+function createArea(input, error) {
+  const name = input.value.trim();
+  const duplicate = state.areas.some((area) => area.name.localeCompare(name, 'es', { sensitivity: 'base' }) === 0);
+  if (!name || duplicate) {
+    error.textContent = duplicate ? 'Ya existe un área con ese nombre.' : 'Escribe un nombre para el área.';
+    error.hidden = false;
+    input.focus();
+    return null;
+  }
+  const area = { id: crypto.randomUUID(), name };
+  state.areas.push(area);
+  return area;
+}
+
+function focusCard(id, selector = '.card-name') {
+  const card = [...document.querySelectorAll('.card')].find((element) => element.dataset.id === id);
+  if (card) card.querySelector(selector).focus();
+  else $('#board-title').focus();
+}
+
+function moveItem(item, target, restoreFocus = false) {
+  if (target === item.column) return;
+  const now = Date.now();
+  if (isPending(item) && target === 'dont') item.previousColumn = item.column;
+  if (!isPending(item) && target !== 'dont' && target !== 'did') item.opened = now;
+  if (target === 'dont' || target === 'did') delete item.deferredUntil;
+  if (target === 'did') item.doneOn = localDay(now);
+  item.column = target;
+  save();
+  render(now);
+  if (restoreFocus) focusCard(item.id);
+  announce(target === 'did' ? 'Registro marcado como hecho.' : 'Registro movido a ' + columns[target] + '.');
+}
+
+function deferItem(item, now = Date.now()) {
+  if (isPending(item) && now < deadline(item)) {
+    item.deferredUntil = dayBoundary(deadline(item), 1);
+  } else {
+    item.column = isPending(item) ? item.column : (item.previousColumn ?? 'should');
+    item.opened = now;
+    item.deferredUntil = dayBoundary(now, 1);
+  }
+  save();
+  render(now);
+  focusCard(item.id, '.sleep');
+  announce('Registro pospuesto. Pasará a Don’t el ' + shortDate.format(deadline(item)) + '.');
+}
+
+function editName(card, name, item) {
+  const input = document.createElement('input');
+  input.className = 'text-field name-editor';
+  input.maxLength = 180;
+  input.value = item.name;
+  input.setAttribute('aria-label', 'Nombre del registro');
+  card.draggable = false;
+  name.replaceWith(input);
+  input.select();
+  let finished = false;
+
+  function finish(commit, restoreFocus) {
+    if (finished) return;
+    finished = true;
+    if (commit && input.value.trim()) {
+      item.name = input.value.trim();
+      save();
+    }
+    name.textContent = item.name;
+    input.replaceWith(name);
+    card.draggable = true;
+    if (restoreFocus) name.focus();
+  }
+
+  input.addEventListener('blur', () => finish(true, false));
+  input.addEventListener('keydown', (event) => {
+    if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+    event.preventDefault();
+    finish(event.key === 'Enter', true);
+  });
+}
+
+function makeCard(item, now) {
+  const card = $('#card-template').content.firstElementChild.cloneNode(true);
+  card.dataset.id = item.id;
+  const name = card.querySelector('.card-name');
+  name.textContent = item.name;
+  name.addEventListener('click', () => editName(card, name, item));
+  const time = card.querySelector('time');
+  time.dateTime = new Date(item.created).toISOString();
+  time.textContent = shortDate.format(item.created);
+  card.querySelector('.stale').hidden = !stale(item, now);
+  const sleeping = card.querySelector('.sleeping');
+  sleeping.hidden = !isDeferred(item, now);
+  if (!sleeping.hidden) sleeping.textContent = 'Pasa a Don’t el ' + shortDate.format(deadline(item));
+  const sleep = card.querySelector('.sleep');
+  if (item.column === 'dont') sleep.title = 'Reabrir en ' + columns[item.previousColumn ?? 'should'] + ' hasta mañana';
+  sleep.addEventListener('click', () => deferItem(item));
+
+  const area = state.areas.find(({ id }) => id === item.areaId);
+  if (area) {
+    const badge = card.querySelector('.area-chip');
+    badge.textContent = area.name;
+    badge.hidden = false;
+  }
+
+  const learning = state.learning.find(({ id }) => id === item.learningId);
+  const learningChip = card.querySelector('.card-learning-chip');
+  learningChip.hidden = !learning;
+  if (learning) {
+    learningChip.textContent = learning.title;
+    learningChip.addEventListener('click', () => focusLearning(learning.id));
+  }
+  const learningSelect = card.querySelector('.card-learning');
+  learningOptions(learningSelect, learning?.id, true);
+  learningSelect.addEventListener('change', () => {
+    item.learningId = learningSelect.value;
+    save();
+    render();
+    focusCard(item.id);
+    announce(item.learningId ? 'Compromiso vinculado.' : 'Vínculo retirado.');
+  });
+
+  const panel = card.querySelector('.card-options');
+  const toggle = card.querySelector('.options-toggle');
+  const areaSelect = card.querySelector('.card-area');
+  const areaForm = card.querySelector('.card-area-form');
+  const areaInput = areaForm.elements.area;
+  const areaError = areaForm.querySelector('.area-error');
+
+  function resetAreaForm() {
+    areaForm.hidden = true;
+    areaError.hidden = true;
+    areaForm.reset();
+  }
+
+  panel.id = 'options-' + item.id;
+  toggle.setAttribute('aria-controls', panel.id);
+  toggle.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute('aria-expanded', !panel.hidden);
+    const remove = panel.querySelector('.remove');
+    remove.textContent = 'Eliminar';
+    remove.dataset.confirm = '';
+    if (panel.hidden) resetAreaForm();
+  });
+
+  areaOptions(areaSelect, 'Sin área', item.areaId);
+  areaSelect.add(new Option('Crear área…', CREATE_AREA));
+  areaSelect.addEventListener('change', () => {
+    if (areaSelect.value === CREATE_AREA) {
+      areaSelect.value = item.areaId || '';
+      areaForm.hidden = false;
+      areaInput.focus();
+      return;
+    }
+    item.areaId = areaSelect.value;
+    save();
+    render();
+    focusCard(item.id);
+    announce('Área actualizada.');
+  });
+  areaForm.querySelector('.area-cancel').addEventListener('click', () => {
+    resetAreaForm();
+    areaSelect.focus();
+  });
+  areaForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const area = createArea(areaInput, areaError);
+    if (!area) return;
+    item.areaId = area.id;
+    save();
+    areaOptions($('#area-filter'), 'Todas las áreas', areaFilter);
+    render();
+    focusCard(item.id);
+    announce('Área creada y asignada al registro.');
+  });
+
+  const columnSelect = card.querySelector('.card-column');
+  for (const [key, label] of Object.entries(columns)) columnSelect.add(new Option(label, key));
+  columnSelect.value = item.column;
+  columnSelect.addEventListener('change', () => moveItem(item, columnSelect.value, true));
+  card.querySelector('.did').addEventListener('click', () => moveItem(item, 'did', true));
+
+  const remove = card.querySelector('.remove');
+  remove.addEventListener('click', () => {
+    if (!remove.dataset.confirm) {
+      remove.dataset.confirm = 'true';
+      remove.textContent = 'Confirmar eliminación';
+      return;
+    }
+    state.items = state.items.filter(({ id }) => id !== item.id);
+    save();
+    render();
+    focusCard(item.id);
+    announce('Registro eliminado.');
+  });
+
+  card.addEventListener('dragstart', (event) => {
+    if (event.target !== card) return;
+    draggedId = item.id;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', item.id);
+  });
+  card.addEventListener('dragend', clearDrag);
+  return card;
+}
+
+function clearDrag() {
+  draggedId = null;
+  for (const column of document.querySelectorAll('.is-target')) column.classList.remove('is-target');
+}
+
+function render(now = Date.now()) {
+  moveOverdue(now);
+  renderMetrics(now);
+  renderPatterns(now);
+  renderLearning(now);
+  for (const column of document.querySelectorAll('[data-column]')) {
+    const form = column.querySelector('.add-form');
+    if (form) {
+      const { areaId, learningId } = form.elements;
+      const area = form.dataset.areaFilter === areaFilter ? areaId.value : areaFilter;
+      areaOptions(areaId, 'Sin área', area);
+      form.dataset.areaFilter = areaFilter;
+      learningOptions(learningId, learningId.value);
+    }
+    const items = state.items.filter((item) => item.column === column.dataset.column && matchesArea(item));
+    column.querySelector('.count').textContent = items.length;
+    const list = column.querySelector('.cards');
+    const scrollTop = list.scrollTop;
+    if (items.length) list.replaceChildren(...items.map((item) => makeCard(item, now)));
+    else {
+      const empty = document.createElement('li');
+      empty.className = 'empty';
+      empty.textContent = 'Sin registros';
+      list.replaceChildren(empty);
+    }
+    list.scrollTop = scrollTop;
+  }
+}
+
+function setupColumns() {
+  for (const column of document.querySelectorAll('[data-column]')) {
+    const target = column.dataset.column;
+    const form = column.querySelector('form');
+    const list = column.querySelector('.cards');
+    form?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const input = form.querySelector('input');
+      const name = input.value.trim();
+      if (!name) return;
+      const now = Date.now();
+      const item = { id: crypto.randomUUID(), name, column: target, created: now, opened: now,
+        areaId: form.elements.areaId.value, learningId: form.elements.learningId.value };
+      state.items.push(item);
+      input.value = '';
+      save();
+      render(now);
+      list.scrollTop = list.scrollHeight;
+      announce('Registro añadido a ' + columns[target] + (matchesArea(item) ? '.' : '. Cambia el filtro de áreas para verlo.'));
+    });
+    column.addEventListener('dragover', (event) => {
+      if (!draggedId) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      column.classList.add('is-target');
+    });
+    column.addEventListener('dragleave', (event) => {
+      if (!column.contains(event.relatedTarget)) column.classList.remove('is-target');
+    });
+    column.addEventListener('drop', (event) => {
+      if (!draggedId) return;
+      event.preventDefault();
+      const item = state.items.find(({ id }) => id === draggedId);
+      clearDrag();
+      if (item) moveItem(item, target);
+    });
+  }
+}
+
+function toggleAreaForm(visible) {
+  $('#area-form').hidden = !visible;
+  $('#area-toggle').setAttribute('aria-expanded', visible);
+  $('#area-error').hidden = true;
+  if (visible) $('#area-name').focus();
+  else $('#area-toggle').focus();
+}
+
+function setupAreas() {
+  const filter = $('#area-filter');
+  areaOptions(filter, 'Todas las áreas', areaFilter);
+  filter.addEventListener('change', () => {
+    areaFilter = filter.value;
+    render();
+  });
+  $('#area-toggle').addEventListener('click', () => toggleAreaForm($('#area-form').hidden));
+  $('#area-cancel').addEventListener('click', () => toggleAreaForm(false));
+  $('#area-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const input = $('#area-name');
+    if (!createArea(input, $('#area-error'))) return;
+    input.value = '';
+    save();
+    areaOptions(filter, 'Todas las áreas', areaFilter);
+    toggleAreaForm(false);
+    render();
+    announce('Área creada. Puedes asignarla en las opciones de cada registro.');
+  });
+}
+
+for (const button of periods) {
+  button.addEventListener('click', () => {
+    period = button.dataset.period;
+    offset = 0;
+    renderMetrics(Date.now());
+  });
+}
+$('#previous').addEventListener('click', () => {
+  offset--;
+  renderMetrics(Date.now());
+});
+$('#next').addEventListener('click', () => {
+  if (offset < 0) offset++;
+  renderMetrics(Date.now());
+});
+$('#projection-goal').addEventListener('input', () => renderProjection());
+for (const button of document.querySelectorAll('[data-horizon]')) {
+  button.addEventListener('click', () => {
+    horizon = Number(button.dataset.horizon);
+    renderProjection();
+  });
+}
+const projectionControls = $('#projection-points');
+projectionControls.addEventListener('pointerleave', () => inspectProjection());
+projectionControls.addEventListener('focusout', (event) => {
+  if (!projectionControls.contains(event.relatedTarget)) inspectProjection();
+});
+projectionControls.addEventListener('keydown', (event) => {
+  const index = Number(event.target.dataset.index);
+  const last = projectionControls.children.length - 1;
+  if (event.key === 'Escape') {
+    projectionPinned = null;
+    inspectProjection();
+  } else {
+    const next = { ArrowLeft: Math.max(0, index - 1), ArrowRight: Math.min(last, index + 1), Home: 0, End: last }[event.key];
+    if (next === undefined) return;
+    projectionControls.children[next].focus();
+  }
+  event.preventDefault();
+});
+if ('ResizeObserver' in window) new ResizeObserver(drawProjection).observe($('#projection-chart'));
+
+const viewTabs = [...document.querySelectorAll('.view-tabs [role="tab"]')];
+function selectView(selected) {
+  for (const tab of viewTabs) {
+    const active = tab === selected;
+    tab.setAttribute('aria-selected', active);
+    tab.tabIndex = active ? 0 : -1;
+    document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+  }
+  if (selected.id === 'patterns-tab') renderPatterns();
+  else if (selected.id === 'board-tab') drawProjection();
+}
+for (const [index, tab] of viewTabs.entries()) {
+  tab.addEventListener('click', () => selectView(tab));
+  tab.addEventListener('keydown', (event) => {
+    let next;
+    if (event.key === 'Home') next = viewTabs[0];
+    else if (event.key === 'End') next = viewTabs[viewTabs.length - 1];
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      const step = event.key === 'ArrowRight' ? 1 : -1;
+      next = viewTabs[(index + step + viewTabs.length) % viewTabs.length];
+    }
+    if (!next) return;
+    event.preventDefault();
+    selectView(next);
+    next.focus();
+  });
+}
+const patternPeriods = [...document.querySelectorAll('[data-pattern-days]')];
+for (const button of patternPeriods) {
+  button.addEventListener('click', () => {
+    patternDays = Number(button.dataset.patternDays);
+    for (const option of patternPeriods) option.setAttribute('aria-pressed', option === button);
+    renderPatterns();
+  });
+}
+
+const learningForm = $('#learning-form');
+let learningFormMode;
+
+function openLearningForm(type, trigger, { entry } = {}) {
+  learningFormMode = { type, trigger, entryId: entry?.id };
+  learningForm.reset();
+  const { title, topic, date, completed } = learningForm.elements;
+  const kind = type === 'book' ? 'libro' : 'curso';
+  const today = localDay(Date.now());
+  title.value = entry?.title ?? '';
+  topic.value = entry?.topic ?? '';
+  date.max = today;
+  date.value = today;
+  date.disabled = Boolean(entry);
+  completed.disabled = Boolean(entry);
+  $('#learning-date-field').hidden = Boolean(entry);
+  $('#learning-completed-field').hidden = Boolean(entry);
+  const context = $('#learning-form-context');
+  context.hidden = !entry;
+  context.textContent = entry ? 'Editar ' + kind : '';
+  $('#learning-form-submit').textContent = entry ? 'Guardar cambios' : 'Añadir ' + kind;
+  learningForm.hidden = false;
+  title.focus();
+}
+
+for (const button of document.querySelectorAll('[data-add-learning]')) {
+  button.addEventListener('click', () => openLearningForm(button.dataset.addLearning, button));
+}
+$('#learning-form-cancel').addEventListener('click', () => {
+  learningForm.hidden = true;
+  const { trigger, entryId } = learningFormMode;
+  if (trigger.isConnected) trigger.focus();
+  else if (entryId) focusLearning(entryId, '.learning-edit');
+});
+learningForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const { title, date, topic, completed } = learningForm.elements;
+  const name = title.value.trim();
+  if (!name || date.value > localDay(Date.now())) return;
+  const { type, entryId } = learningFormMode;
+  const category = topic.value.trim().replace(/\s+/g, ' ').normalize('NFC');
+  const existingTopic = state.learning.find((entry) => entry.topic.toLocaleLowerCase('es') === category.toLocaleLowerCase('es'))?.topic;
+  const selectedTopic = existingTopic ?? category;
+  learningForm.hidden = true;
+  if (entryId) {
+    const entry = state.learning.find(({ id }) => id === entryId);
+    if (!entry) return;
+    entry.title = name;
+    entry.topic = selectedTopic;
+    saveLearningEntry(entry, 'Cambios guardados.', '.learning-edit');
+    return;
+  }
+  const entry = { id: crypto.randomUUID(), type, title: name, topic: selectedTopic,
+    startedOn: date.value, completedOn: completed.checked ? date.value : '', logs: {} };
+  state.learning.push(entry);
+  saveLearningEntry(entry, 'Registro de aprendizaje añadido.');
+});
+$('#learning-board-summary').addEventListener('click', (event) => {
+  event.preventDefault();
+  selectView($('#learning-tab'));
+  $('#learning-tab').focus();
+});
+$('#learning-to-board').addEventListener('click', () => {
+  selectView($('#board-tab'));
+  $('[data-add-learning="book"]').focus();
+});
+
+let midnightTimer;
+let lastRefreshDay;
+function refreshDate() {
+  clearTimeout(midnightTimer);
+  const now = Date.now();
+  if (moveOverdue(now)) render(now);
+  else {
+    renderMetrics(now);
+    renderPatterns(now);
+    if (lastRefreshDay !== localDay(now)) renderLearning(now);
+  }
+  lastRefreshDay = localDay(now);
+  midnightTimer = setTimeout(refreshDate, Math.max(0, dayBoundary(now, 1) - Date.now()) + 30);
+}
+
+const projectUrl = 'https://nnrxmqbyljnwdjlvgrll.supabase.co';
+const publishableKey = 'sb_publishable_0Ccu3BY9JuyBWgOOpwwlgg_ZSlq7T1W';
+const siteUrl = 'https://npavonl.github.io/alexispavon/';
+const cloudClient = window.supabase?.createClient(projectUrl, publishableKey);
+let cloud = null;
+let importData = null;
+let authGeneration = 0;
+
+function dashboardData(data) {
+  if (!data || !Array.isArray(data.areas) || !Array.isArray(data.items) ||
+      !data.areas.every((area) => area && typeof area.id === 'string' && typeof area.name === 'string') ||
+      !data.items.every((item) => item && typeof item.id === 'string' &&
+        typeof item.name === 'string' && Number.isFinite(item.created) &&
+        ['could', 'should', 'dont', 'did'].includes(item.column)) ||
+      (data.learning !== undefined && (!Array.isArray(data.learning) ||
+        !data.learning.every((entry) => entry && typeof entry.id === 'string' && typeof entry.title === 'string' &&
+          typeof entry.topic === 'string' && ['book', 'course'].includes(entry.type) &&
+          /^\d{4}-\d{2}-\d{2}$/.test(entry.startedOn) &&
+          (!entry.completedOn || /^\d{4}-\d{2}-\d{2}$/.test(entry.completedOn)) &&
+          entry.logs && typeof entry.logs === 'object' && !Array.isArray(entry.logs)))) ||
+      (data.patternLinks !== undefined && (!Array.isArray(data.patternLinks) ||
+        !data.patternLinks.every((link) => link && typeof link.source === 'string' && typeof link.target === 'string')))) {
+    throw new Error('Invalid dashboard data');
+  }
+  return { ...data, learning: data.learning ?? [] };
+}
+
+function syncNotice(message, action = '') {
+  $('#cloud-sync').textContent = message;
+  $('#cloud-retry').hidden = action !== 'retry';
+  $('#cloud-conflict').hidden = action !== 'conflict';
+}
+
+function renderImport() {
+  const allowed = cloud?.ready && cloud.revision === null && !cloud.pending;
+  $('#cloud-import').hidden = !allowed;
+  $('#cloud-import-submit').disabled = !importData || !allowed;
+}
+
+function save() {
+  if (!cloud?.ready) return;
+  cloud.pending = structuredClone(state);
+  renderImport();
+  if (cloud.conflict) return;
+  syncNotice('Guardando cambios…');
+  void flushCloud(cloud);
+}
+
+async function writeCloudState(session, data) {
+  const table = cloudClient.from('dashboard_state');
+  if (session.revision === null) {
+    return table.insert({ data }).select('revision').single();
+  }
+  return table.update({ data, revision: session.revision + 1 })
+    .eq('user_id', session.owner).eq('revision', session.revision).select('revision').maybeSingle();
+}
+
+async function flushCloud(session) {
+  if (session !== cloud || !session.ready || session.saving || session.conflict || !session.pending) return;
+  session.saving = true;
+  try {
+    while (session === cloud && session.pending) {
+      const batch = session.pending;
+      const { data, error } = await writeCloudState(session, batch);
+      if (session !== cloud) return;
+      if (error?.code === '23505' || (!error && !data)) {
+        session.conflict = true;
+        syncNotice('Otro equipo guardó cambios. Los cambios de esta pestaña siguen pendientes.', 'conflict');
+        return;
+      }
+      if (error) throw error;
+      session.revision = data.revision;
+      if (session.pending === batch) session.pending = null;
+    }
+    if (session === cloud) syncNotice('Guardado en Supabase.');
+  } catch {
+    if (session === cloud) syncNotice('Hay cambios pendientes. Reintenta antes de cerrar esta página.', 'retry');
+  } finally {
+    session.saving = false;
+    if (session === cloud) renderImport();
+  }
+}
+
+async function readCloudState(session) {
+  const { data, error } = await cloudClient.from('dashboard_state')
+    .select('data,revision').eq('user_id', session.owner).maybeSingle();
+  if (error) throw error;
+  return {
+    revision: data?.revision ?? null,
+    state: data ? dashboardData(data.data) : { areas: [], items: [], learning: [] }
+  };
+}
+
+function displayCloudState(session, remote) {
+  state = remote.state;
+  session.revision = remote.revision;
+  session.ready = true;
+  if (!state.areas.some(({ id }) => id === areaFilter)) areaFilter = '';
+  areaOptions($('#area-filter'), 'Todas las áreas', areaFilter);
+  $('#cloud-access').hidden = true;
+  $('#cloud-board').hidden = false;
+  syncNotice(remote.revision === null ? 'Conectado a Supabase.' : 'Guardado en Supabase.');
+  renderImport();
+  render();
+  refreshDate();
+}
+
+async function openCloudState(session) {
+  $('#cloud-access-status').textContent = 'Cargando el tablero…';
+  $('#cloud-load-retry').hidden = true;
+  try {
+    const remote = await readCloudState(session);
+    if (session === cloud) displayCloudState(session, remote);
+  } catch {
+    if (session !== cloud) return;
+    $('#cloud-access-status').textContent = 'No pudimos cargar el tablero. Comprueba la conexión y vuelve a intentarlo.';
+    $('#cloud-load-retry').hidden = false;
+  }
+}
+
+async function syncCloudView() {
+  if (!cloud?.ready || cloud.pending || cloud.reading) return;
+  const session = cloud;
+  const revision = session.revision;
+  session.reading = true;
+  try {
+    const remote = await readCloudState(session);
+    if (session === cloud && !session.pending && session.revision === revision && remote.revision !== revision) {
+      displayCloudState(session, remote);
+    }
+  } catch {
+    // A background read leaves the last loaded state visible.
+  } finally {
+    session.reading = false;
+  }
+}
+
+function showSession(session) {
+  const owner = session?.user?.id;
+  if (owner && owner === cloud?.owner) return;
+  clearTimeout(midnightTimer);
+  cloud = owner ? { owner, revision: null, ready: false, pending: null, saving: false, conflict: false } : null;
+  state = { areas: [], items: [], learning: [] };
+  importData = null;
+  $('#cloud-import-file').value = '';
+  $('#cloud-import-status').textContent = '';
+  $('#cloud-board').hidden = true;
+  $('#cloud-access').hidden = false;
+  $('#cloud-sign-in').hidden = Boolean(owner);
+  $('#cloud-load-retry').hidden = true;
+  if (cloud) void openCloudState(cloud);
+  else $('#cloud-access-status').textContent = 'Ingresa tu correo para recibir un enlace de acceso.';
+}
+
+$('#cloud-sign-in').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!cloudClient) return;
+  const submit = $('#cloud-send-link');
+  submit.disabled = true;
+  try {
+    const { error } = await cloudClient.auth.signInWithOtp({
+      email: $('#cloud-email').value.trim(), options: { shouldCreateUser: false, emailRedirectTo: siteUrl }
+    });
+    if (error) throw error;
+    $('#cloud-access-status').textContent = 'Revisa tu correo. El enlace te llevará al tablero.';
+  } catch {
+    $('#cloud-access-status').textContent = 'No se pudo enviar el enlace. Revisa el correo y vuelve a intentarlo en unos minutos.';
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+$('#cloud-load-retry').addEventListener('click', () => { if (cloud) void openCloudState(cloud); });
+$('#cloud-retry').addEventListener('click', () => { if (cloud) void flushCloud(cloud); });
+$('#cloud-conflict').addEventListener('click', async () => {
+  if (!cloud?.conflict || !window.confirm('¿Cargar la versión de Supabase y descartar los cambios pendientes de esta pestaña?')) return;
+  const session = cloud;
+  $('#cloud-conflict').disabled = true;
+  try {
+    const remote = await readCloudState(session);
+    if (session !== cloud) return;
+    session.pending = null;
+    session.conflict = false;
+    displayCloudState(session, remote);
+  } catch {
+    if (session === cloud) syncNotice('No se pudo cargar la versión de Supabase. Tus cambios siguen pendientes.', 'conflict');
+  } finally {
+    $('#cloud-conflict').disabled = false;
+  }
+});
+$('#cloud-sign-out').addEventListener('click', async () => {
+  if (!cloudClient || cloud?.pending) {
+    if (cloud?.pending) announce('Resuelve los cambios pendientes antes de cerrar sesión.');
+    return;
+  }
+  const { error } = await cloudClient.auth.signOut({ scope: 'local' });
+  if (error) announce('No se pudo cerrar sesión. Intenta nuevamente.');
+});
+
+function importCounts(data) {
+  const books = data.learning.filter(({type}) => type === 'book').length;
+  const courses = data.learning.length - books;
+  return 'Tareas: ' + data.items.length + ' · Áreas: ' + data.areas.length + ' · Libros: ' + books +
+    ' · Cursos: ' + courses + ' · Nombres vinculados: ' + (data.patternLinks?.length ?? 0);
+}
+
+$('#cloud-import-file').addEventListener('change', async (event) => {
+  const session = cloud;
+  const file = event.target.files[0];
+  const status = $('#cloud-import-status');
+  importData = null;
+  status.textContent = '';
+  renderImport();
+  if (!file) return;
+  try {
+    const backup = JSON.parse(await file.text());
+    if (backup?.format !== 'small-errors-dashboard-backup' || backup.version !== 1) throw new Error('Unknown backup');
+    const data = dashboardData(backup.data);
+    if (session !== cloud || event.target.files[0] !== file) return;
+    importData = data;
+    status.textContent = importCounts(data);
+  } catch {
+    if (session === cloud && event.target.files[0] === file) status.textContent = 'Selecciona el JSON generado por Respaldo temporal.';
+  }
+  renderImport();
+});
+
+$('#cloud-import-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!importData || !cloud?.ready || cloud.revision !== null || cloud.pending) return;
+  state = importData;
+  importData = null;
+  $('#cloud-import-file').value = '';
+  save();
+  areaOptions($('#area-filter'), 'Todas las áreas', areaFilter);
+  render();
+  announce('Importando el respaldo a Supabase.');
+});
+
+window.addEventListener('beforeunload', (event) => {
+  if (!cloud?.pending) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
+
+window.addEventListener('online', () => {
+  if (cloud?.pending && !cloud.conflict) void flushCloud(cloud);
+  else void syncCloudView();
+});
+
+function refreshCloudDashboard() {
+  if (!cloud?.ready) return;
+  refreshDate();
+  void syncCloudView();
+}
+
+setupColumns();
+setupAreas();
+window.addEventListener('focus', refreshCloudDashboard);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshCloudDashboard();
+});
+if (cloudClient) {
+  cloudClient.auth.onAuthStateChange((_event, session) => {
+    const generation = ++authGeneration;
+    setTimeout(() => {
+      if (generation === authGeneration) showSession(session);
+    }, 0);
+  });
+} else {
+  $('#cloud-send-link').disabled = true;
+  $('#cloud-access-status').textContent = 'No pudimos cargar la conexión con Supabase. Revisa internet y vuelve a abrir la página.';
+}
+
+</script>
+</body>
+</html>
