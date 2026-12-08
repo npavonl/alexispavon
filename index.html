@@ -255,6 +255,10 @@ h2 { font-size: 1.12rem; letter-spacing: -.02em; }
 .detail-counts tbody tr { border-top: 1px solid var(--border); }
 .detail-counts td:last-child { width: auto; text-align: start; }
 .projection { margin-top: 12px; }
+.projection-date-list { display: grid; gap: 8px; max-height: 18rem; margin: 10px 0; overflow: auto; scrollbar-color: #b5a7ca transparent; scrollbar-width: thin; }
+.projection-date-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
+.projection-date-row span { overflow-wrap: anywhere; }
+.projection-date-row .text-field { width: auto; max-width: 100%; }
 .projection-controls { margin: 12px 0; display: flex; flex-wrap: wrap; gap: 10px 20px; justify-content: space-between; align-items: center; }
 .goal-control { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: .875rem; }
 .goal-control input { width: min(135px, 35vw); accent-color: var(--primary); }
@@ -488,7 +492,7 @@ h2 { font-size: 1.12rem; letter-spacing: -.02em; }
       </section>
     </div>
     <section class="chart-panel projection" aria-labelledby="projection-title">
-      <h3 id="projection-title">Tu ritmo frente a una meta</h3>
+      <h3 id="projection-title" tabindex="-1">Tu ritmo frente a una meta</h3>
       <p><strong>Pendientes hoy</strong></p>
       <dl class="projection-backlog">
         <div class="stat"><dt>Abiertos</dt><dd id="projection-open">0</dd></div>
@@ -496,10 +500,19 @@ h2 { font-size: 1.12rem; letter-spacing: -.02em; }
         <div class="stat"><dt>Pospuestos</dt><dd id="projection-deferred">0</dd></div>
         <div class="stat"><dt>Don’t por retomar</dt><dd id="projection-recover">0</dd></div>
       </dl>
+      <p id="projection-created"></p>
       <p id="projection-base"></p>
       <p id="projection-undated" hidden></p>
+      <details id="projection-repair" hidden>
+        <summary>Registrar fechas de resolución</summary>
+        <p>Ingresa las fechas que recuerdes. Puedes dejar las demás en blanco.</p>
+        <form id="projection-repair-form">
+          <div id="projection-date-list" class="projection-date-list"></div>
+          <button type="submit">Guardar fechas</button>
+        </form>
+      </details>
       <div id="projection-content" hidden>
-        <div class="projection-controls">
+        <div id="projection-controls" class="projection-controls">
           <label class="goal-control" for="projection-goal">
             Meta de cumplimiento
             <input id="projection-goal" type="range" min="0" max="100" step="5" value="80">
@@ -512,9 +525,9 @@ h2 { font-size: 1.12rem; letter-spacing: -.02em; }
           </div>
         </div>
         <div class="legend projection-legend">
-          <span><i></i>Hechos reales y a tu ritmo</span>
+          <span><i></i><span id="projection-did-label">Hechos registrados</span></span>
           <span><i class="legend-missed"></i>Don’t registrados</span>
-          <span><i class="legend-goal"></i>Hechos con la meta</span>
+          <span id="projection-goal-legend"><i class="legend-goal"></i>Hechos con la meta</span>
         </div>
         <div class="projection-plot">
           <canvas id="projection-chart" aria-hidden="true"></canvas>
@@ -529,7 +542,7 @@ h2 { font-size: 1.12rem; letter-spacing: -.02em; }
           </div>
         </div>
         <p id="projection-inspect-help">Pasa el cursor por el gráfico o toca un punto para ver el detalle. Puedes usar las flechas del teclado al enfocar un punto.</p>
-        <div class="projection-detail" aria-live="polite">
+        <div id="projection-detail" class="projection-detail" aria-live="polite">
           <strong id="projection-summary-date"></strong>
           <dl class="projection-results">
             <div class="stat result-current"><dt>Hechos adicionales a tu ritmo</dt><dd id="pace-total"></dd></div>
@@ -537,7 +550,7 @@ h2 { font-size: 1.12rem; letter-spacing: -.02em; }
             <div class="stat"><dt>Diferencia de hechos</dt><dd id="projection-gap"></dd></div>
           </dl>
         </div>
-        <p>Cada tramo tiene su propia escala de tiempo. La proyección parte del total de Hechos de hoy y estima cuántas tareas más completarías al mismo volumen diario.</p>
+        <p id="projection-method">Cada tramo tiene su propia escala de tiempo. La proyección parte del total de Hechos de hoy y estima cuántas tareas más completarías al mismo volumen diario.</p>
       </div>
     </section>
   </section>
@@ -1337,14 +1350,25 @@ function renderAnalysis(items, start, end, now) {
   renderProjection(now);
 }
 
+function resolutionDate(value, item, today) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
+  const parsed = new Date(value + 'T12:00:00');
+  return localDay(parsed) === value && value >= localDay(item.created) && value <= today ? value : '';
+}
+
 function projectionHistory(items, now) {
   const todayStart = dayBoundary(now, 0);
   const today = localDay(todayStart);
-  const start = localDay(dayBoundary(now, -29));
+  const startTime = dayBoundary(now, -29);
+  const start = localDay(startTime);
   const byDay = new Map();
-  const backlog = { open: 0, carry: 0, deferred: 0, recover: 0, undated: 0 };
+  const backlog = { open: 0, carry: 0, deferred: 0, recover: 0 };
+  const created = { did: 0, dont: 0, open: 0 };
+  const undated = [];
   for (const item of items) {
-    if (isPending(item)) {
+    const pending = isPending(item);
+    if (item.created >= startTime && item.created <= now) created[pending ? 'open' : item.column]++;
+    if (pending) {
       backlog.open++;
       if (item.created < todayStart) backlog.carry++;
       if (isDeferred(item, now)) backlog.deferred++;
@@ -1352,16 +1376,17 @@ function projectionHistory(items, now) {
       backlog.recover++;
     }
 
-    const done = item.doneOn || '';
-    const missed = item.dontOn || '';
-    const date = done >= missed ? done : missed;
+    const done = resolutionDate(item.doneOn, item, today);
+    const missed = resolutionDate(item.dontOn, item, today);
+    const outcome = pending ? (done >= missed ? 'did' : 'dont') : item.column;
+    const date = outcome === 'did' ? done : missed;
     if (!date) {
-      if (item.column === 'did' || item.column === 'dont') backlog.undated++;
+      if (!pending) undated.push(item);
       continue;
     }
     if (date < start || date > today) continue;
     if (!byDay.has(date)) byDay.set(date, { did: 0, dont: 0 });
-    byDay.get(date)[done >= missed ? 'did' : 'dont']++;
+    byDay.get(date)[outcome]++;
   }
   let did = 0;
   let dont = 0;
@@ -1373,38 +1398,95 @@ function projectionHistory(items, now) {
     dont += counts?.dont ?? 0;
     return { day, time, date: shortDate.format(time), did, dont };
   });
-  return { daily, backlog, did, dont };
+  return { daily, backlog, created, undated, did, dont };
+}
+
+function renderResolutionDates(items, today) {
+  const details = $('#projection-repair');
+  const list = $('#projection-date-list');
+  details.hidden = items.length === 0;
+  const signature = JSON.stringify([today, items.map(({ id, name, column }) => [id, name, column])]);
+  if (list.dataset.items === signature) return;
+  list.dataset.items = signature;
+  list.replaceChildren(...items.map((item) => {
+    const row = document.createElement('label');
+    row.className = 'projection-date-row';
+    const title = document.createElement('span');
+    title.textContent = item.name + ' · ' + (item.column === 'did' ? 'Hecho' : 'Don’t') +
+      ' · Creada el ' + shortDate.format(item.created);
+    const input = document.createElement('input');
+    input.className = 'text-field';
+    input.type = 'date';
+    input.min = localDay(item.created);
+    input.max = today;
+    input.dataset.taskId = item.id;
+    row.append(title, input);
+    return row;
+  }));
+}
+
+function saveResolutionDates(event) {
+  event.preventDefault();
+  const now = Date.now();
+  const today = localDay(now);
+  const inputs = [...event.currentTarget.querySelectorAll('input[data-task-id]')].filter((input) => input.value);
+  if (!inputs.length) {
+    announce('Ingresa al menos una fecha.');
+    return;
+  }
+  const items = new Map(projectionHistory(state.items.filter(matchesArea), now).undated.map((item) => [item.id, item]));
+  const changes = inputs.map((input) => ({ item: items.get(input.dataset.taskId), date: input.value }));
+  if (changes.some(({ item, date }) => !item || !resolutionDate(date, item, today))) {
+    announce('Revisa las fechas ingresadas. Deben estar entre la creación de la tarea y hoy.');
+    return;
+  }
+  for (const { item, date } of changes) {
+    item[item.column === 'did' ? 'doneOn' : 'dontOn'] = date;
+  }
+  save();
+  render(now);
+  const repair = $('#projection-repair');
+  (repair.hidden ? $('#projection-title') : repair.querySelector('summary')).focus();
+  announce(changes.length === 1 ? 'Fecha guardada.' : 'Fechas guardadas.');
 }
 
 function renderProjection(now = Date.now()) {
   const items = state.items.filter(matchesArea);
   const history = projectionHistory(items, now);
-  const { backlog, daily, did, dont } = history;
+  const { backlog, created, daily, did, dont, undated } = history;
   for (const key of ['open', 'carry', 'deferred', 'recover']) {
     $('#projection-' + key).textContent = numberLabel.format(backlog[key]);
   }
-  const undated = $('#projection-undated');
-  undated.hidden = backlog.undated === 0;
-  undated.textContent = numberLabel.format(backlog.undated) + (backlog.undated === 1
-    ? ' resultado sin fecha registrada, fuera del historial.'
-    : ' resultados sin fecha registrada, fuera del historial.');
+  const missing = $('#projection-undated');
+  missing.hidden = undated.length === 0;
+  missing.textContent = (undated.length === 1 ? 'Falta la fecha de 1 resultado. ' :
+    'Faltan las fechas de ' + numberLabel.format(undated.length) + ' resultados. ') +
+    'Cumplimiento y proyección en pausa hasta completar esas fechas.';
+  renderResolutionDates(undated, localDay(now));
 
   const decided = did + dont;
+  const canForecast = decided > 0 && undated.length === 0;
   const range = shortDate.formatRange(daily[0].time, daily.at(-1).time);
-  const historyLabel = 'Historial · ' + range + ' · ';
+  $('#projection-created').textContent = 'Estado actual de tareas creadas del ' + range + ' · ' +
+    numberLabel.format(created.did) + ' Hechos · ' + numberLabel.format(created.dont) + ' Don’t · ' +
+    numberLabel.format(created.open) + ' pendientes.';
+  const historyLabel = 'Historial por fecha de resolución · ' + range + ' · ';
+  $('#projection-base').textContent = historyLabel + (decided
+    ? numberLabel.format(did) + ' Hechos · ' + numberLabel.format(dont) + ' Don’t' +
+      (canForecast ? ' · ' + Math.round(100 * did / decided) + ' % de cumplimiento.' : ' · Historial parcial.')
+    : 'Sin resoluciones con fecha en este período.');
   const goal = Number($('#projection-goal').value);
   $('#goal-value').value = goal + ' %';
   $('#projection-content').hidden = !decided;
+  for (const id of ['controls', 'goal-legend', 'detail', 'method']) $('#projection-' + id).hidden = !canForecast;
+  $('#projection-did-label').textContent = canForecast ? 'Hechos registrados y a tu ritmo' : 'Hechos registrados';
+  const chartHorizon = canForecast ? horizon : 0;
+  if (!decided || projection?.horizon !== chartHorizon) projectionPinned = projectionPreview = null;
   if (!decided) {
     projection = null;
-    projectionPinned = projectionPreview = null;
-    $('#projection-base').textContent = historyLabel + 'La proyección estará disponible cuando haya un Hecho o Don’t con fecha.';
     return;
   }
-  $('#projection-base').textContent = historyLabel + numberLabel.format(did) + ' Hechos · ' +
-    numberLabel.format(dont) + ' Don’t · ' + Math.round(100 * did / decided) + ' % de cumplimiento. Último resultado por tarea.';
-  const offsets = { 30: [7, 14, 21, 30], 90: [15, 30, 45, 60, 75, 90], 365: [60, 120, 180, 240, 300, 365] }[horizon];
-  if (projection?.horizon !== horizon) projectionPinned = projectionPreview = null;
+  const offsets = { 0: [], 30: [7, 14, 21, 30], 90: [15, 30, 45, 60, 75, 90], 365: [60, 120, 180, 240, 300, 365] }[chartHorizon];
   const future = offsets.map((day) => ({
     day,
     date: shortDate.format(dayBoundary(now, day)),
@@ -1412,15 +1494,15 @@ function renderProjection(now = Date.now()) {
     target: Math.round(day * decided * goal / 3000)
   }));
   projection = {
-    horizon, history,
+    horizon: chartHorizon, history,
     points: [...[0, 8, 15, 22, 29].map((index) => daily[index]), ...future]
   };
   for (const button of document.querySelectorAll('[data-horizon]')) {
     button.setAttribute('aria-pressed', Number(button.dataset.horizon) === horizon);
   }
   const controls = $('#projection-points');
-  if (controls.dataset.pointHorizon !== String(horizon)) {
-    controls.dataset.pointHorizon = horizon;
+  if (controls.dataset.pointHorizon !== String(chartHorizon)) {
+    controls.dataset.pointHorizon = chartHorizon;
     controls.replaceChildren(...projection.points.map((_, index) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -1439,11 +1521,13 @@ function renderProjection(now = Date.now()) {
     const details = projectionPointDetails(point).map(([label, value]) => label + ' ' + value);
     controls.children[index].setAttribute('aria-label', [projectionPointDate(point), ...details].join(', '));
   });
-  const end = future.at(-1);
-  $('#projection-summary-date').textContent = 'Desde hoy hasta ' + end.date + ' · ' + (horizon === 365 ? '1 año' : horizon + ' días');
-  $('#pace-total').textContent = numberLabel.format(end.current);
-  $('#goal-total').textContent = numberLabel.format(end.target);
-  $('#projection-gap').textContent = projectionGap(end);
+  if (canForecast) {
+    const end = future.at(-1);
+    $('#projection-summary-date').textContent = 'Desde hoy hasta ' + end.date + ' · ' + (horizon === 365 ? '1 año' : horizon + ' días');
+    $('#pace-total').textContent = numberLabel.format(end.current);
+    $('#goal-total').textContent = numberLabel.format(end.target);
+    $('#projection-gap').textContent = projectionGap(end);
+  }
   inspectProjection(projectionPreview);
 }
 
@@ -1507,16 +1591,16 @@ function drawProjection() {
   ctx.scale(ratio, ratio);
   ctx.font = '12px system-ui';
   const { points, history, horizon: days } = projection;
-  const { current, target } = points.at(-1);
+  const { current = 0, target = 0 } = points.at(-1);
   const step = Math.max(1, Math.ceil(Math.max(history.dont, history.did + Math.max(current, target)) / 4));
   const maximum = step * 4;
   const left = ctx.measureText(numberLabel.format(maximum)).width + 13;
   const right = width - 12;
   const bottom = height - 27;
   const top = 10;
-  const todayX = left + (right - left) * .43;
+  const todayX = days ? left + (right - left) * .43 : right;
   const y = (value) => bottom - (bottom - top) * value / maximum;
-  const x = (day) => day < 0
+  const x = (day) => day <= 0
     ? todayX + (todayX - left) * day / 29
     : todayX + (right - todayX) * day / days;
   const selected = projectionPreview ?? projectionPinned;
@@ -1542,7 +1626,7 @@ function drawProjection() {
     ctx.lineTo(coordinate, bottom);
     ctx.stroke();
   }
-  markerLine(todayX, '#8d809b');
+  if (days) markerLine(todayX, '#8d809b');
   if (selected !== null) markerLine(x(points[selected].day), '#b7a7c7');
 
   for (const [key, color] of [['did', '#40788b'], ['dont', '#a35c65']]) {
@@ -1564,7 +1648,7 @@ function drawProjection() {
       ctx.fill();
     });
   }
-  for (const [key, color, dash] of [['current', '#40788b', []], ['target', '#70569b', [6, 4]]]) {
+  for (const [key, color, dash] of days ? [['current', '#40788b', []], ['target', '#70569b', [6, 4]]] : []) {
     ctx.strokeStyle = ctx.fillStyle = color;
     ctx.lineWidth = 2;
     ctx.setLineDash(dash);
@@ -1975,6 +2059,7 @@ $('#next').addEventListener('click', () => {
   renderMetrics(Date.now());
 });
 $('#projection-goal').addEventListener('input', () => renderProjection());
+$('#projection-repair-form').addEventListener('submit', saveResolutionDates);
 for (const button of document.querySelectorAll('[data-horizon]')) {
   button.addEventListener('click', () => {
     horizon = Number(button.dataset.horizon);
