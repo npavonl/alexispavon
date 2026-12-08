@@ -275,6 +275,12 @@ h2 { font-size: 1.12rem; letter-spacing: -.02em; }
 .projection-tooltip dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .projection-detail { margin-top: 8px; }
 .projection-detail strong { font-variant-numeric: tabular-nums; }
+.projection-backlog { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 6px; margin: 10px 0; }
+.projection-backlog .stat { background: #f2eef7; color: var(--ink); }
+.projection-backlog dd { font-size: 1.15rem; }
+.projection-legend i { width: 19px; height: 0; border-top: 3px solid #40788b; border-radius: 0; }
+.projection-legend .legend-missed { border-color: #a35c65; }
+.projection-legend .legend-goal { border-color: #70569b; border-top-style: dashed; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 860px) {
   .shell { padding: 28px 20px 44px; }
@@ -483,7 +489,15 @@ h2 { font-size: 1.12rem; letter-spacing: -.02em; }
     </div>
     <section class="chart-panel projection" aria-labelledby="projection-title">
       <h3 id="projection-title">Tu ritmo frente a una meta</h3>
-      <p id="projection-base">Agrega registros y márcalos como Hecho o Don’t para ver la proyección.</p>
+      <p><strong>Pendientes hoy</strong></p>
+      <dl class="projection-backlog">
+        <div class="stat"><dt>Abiertos</dt><dd id="projection-open">0</dd></div>
+        <div class="stat"><dt>De días anteriores</dt><dd id="projection-carry">0</dd></div>
+        <div class="stat"><dt>Pospuestos</dt><dd id="projection-deferred">0</dd></div>
+        <div class="stat"><dt>Don’t por retomar</dt><dd id="projection-recover">0</dd></div>
+      </dl>
+      <p id="projection-base"></p>
+      <p id="projection-undated" hidden></p>
       <div id="projection-content" hidden>
         <div class="projection-controls">
           <label class="goal-control" for="projection-goal">
@@ -497,15 +511,20 @@ h2 { font-size: 1.12rem; letter-spacing: -.02em; }
             <button type="button" data-horizon="365">1 año</button>
           </div>
         </div>
+        <div class="legend projection-legend">
+          <span><i></i>Hechos reales y a tu ritmo</span>
+          <span><i class="legend-missed"></i>Don’t registrados</span>
+          <span><i class="legend-goal"></i>Hechos con la meta</span>
+        </div>
         <div class="projection-plot">
           <canvas id="projection-chart" aria-hidden="true"></canvas>
-          <div class="projection-points" id="projection-points" role="group" aria-label="Puntos de la proyección"></div>
+          <div class="projection-points" id="projection-points" role="group" aria-label="Puntos del historial y de la proyección"></div>
           <div class="projection-tooltip" id="projection-tooltip" aria-hidden="true" hidden>
             <strong id="projection-point-date"></strong>
             <dl>
-              <dt>A tu ritmo</dt><dd id="projection-point-pace"></dd>
-              <dt>Con la meta</dt><dd id="projection-point-goal"></dd>
-              <dt>Diferencia</dt><dd id="projection-point-gap"></dd>
+              <dt></dt><dd></dd>
+              <dt></dt><dd></dd>
+              <dt></dt><dd></dd>
             </dl>
           </div>
         </div>
@@ -513,12 +532,12 @@ h2 { font-size: 1.12rem; letter-spacing: -.02em; }
         <div class="projection-detail" aria-live="polite">
           <strong id="projection-summary-date"></strong>
           <dl class="projection-results">
-            <div class="stat result-current"><dt>Hechos a tu ritmo</dt><dd id="pace-total"></dd></div>
-            <div class="stat result-goal"><dt>Hechos con la meta</dt><dd id="goal-total"></dd></div>
+            <div class="stat result-current"><dt>Hechos adicionales a tu ritmo</dt><dd id="pace-total"></dd></div>
+            <div class="stat result-goal"><dt>Hechos adicionales con la meta</dt><dd id="goal-total"></dd></div>
             <div class="stat"><dt>Diferencia de hechos</dt><dd id="projection-gap"></dd></div>
           </dl>
         </div>
-        <p>Estimaciones redondeadas con el mismo volumen diario. Cumplimiento = Hechos ÷ (Hechos + Don’t).</p>
+        <p>Cada tramo tiene su propia escala de tiempo. La proyección parte del total de Hechos de hoy y estima cuántas tareas más completarías al mismo volumen diario.</p>
       </div>
     </section>
   </section>
@@ -1149,6 +1168,7 @@ function moveOverdue(now) {
   let moved = 0;
   for (const item of state.items) {
     if (isPending(item) && now >= deadline(item)) {
+      item.dontOn = localDay(deadline(item));
       item.previousColumn = item.column;
       item.column = 'dont';
       delete item.deferredUntil;
@@ -1317,34 +1337,84 @@ function renderAnalysis(items, start, end, now) {
   renderProjection(now);
 }
 
+function projectionHistory(items, now) {
+  const todayStart = dayBoundary(now, 0);
+  const today = localDay(todayStart);
+  const start = localDay(dayBoundary(now, -29));
+  const byDay = new Map();
+  const backlog = { open: 0, carry: 0, deferred: 0, recover: 0, undated: 0 };
+  for (const item of items) {
+    if (isPending(item)) {
+      backlog.open++;
+      if (item.created < todayStart) backlog.carry++;
+      if (isDeferred(item, now)) backlog.deferred++;
+    } else if (item.column === 'dont') {
+      backlog.recover++;
+    }
+
+    const done = item.doneOn || '';
+    const missed = item.dontOn || '';
+    const date = done >= missed ? done : missed;
+    if (!date) {
+      if (item.column === 'did' || item.column === 'dont') backlog.undated++;
+      continue;
+    }
+    if (date < start || date > today) continue;
+    if (!byDay.has(date)) byDay.set(date, { did: 0, dont: 0 });
+    byDay.get(date)[done >= missed ? 'did' : 'dont']++;
+  }
+  let did = 0;
+  let dont = 0;
+  const daily = Array.from({ length: 30 }, (_, index) => {
+    const day = index - 29;
+    const time = dayBoundary(now, day);
+    const counts = byDay.get(localDay(time));
+    did += counts?.did ?? 0;
+    dont += counts?.dont ?? 0;
+    return { day, time, date: shortDate.format(time), did, dont };
+  });
+  return { daily, backlog, did, dont };
+}
+
 function renderProjection(now = Date.now()) {
-  const start = dayBoundary(now, -29);
-  const recent = state.items.filter((item) => item.created >= start && item.created <= now && matchesArea(item));
-  const { counts } = summarize(recent, now);
-  const decided = counts.did + counts.dont;
+  const items = state.items.filter(matchesArea);
+  const history = projectionHistory(items, now);
+  const { backlog, daily, did, dont } = history;
+  for (const key of ['open', 'carry', 'deferred', 'recover']) {
+    $('#projection-' + key).textContent = numberLabel.format(backlog[key]);
+  }
+  const undated = $('#projection-undated');
+  undated.hidden = backlog.undated === 0;
+  undated.textContent = numberLabel.format(backlog.undated) + (backlog.undated === 1
+    ? ' resultado sin fecha registrada, fuera del historial.'
+    : ' resultados sin fecha registrada, fuera del historial.');
+
+  const decided = did + dont;
+  const range = shortDate.formatRange(daily[0].time, daily.at(-1).time);
+  const historyLabel = 'Historial · ' + range + ' · ';
   const goal = Number($('#projection-goal').value);
   $('#goal-value').value = goal + ' %';
   $('#projection-content').hidden = !decided;
   if (!decided) {
     projection = null;
     projectionPinned = projectionPreview = null;
-    $('#projection-base').textContent = 'La proyección aparece cuando hay registros en Hechos o Don’t en los últimos 30 días.';
+    $('#projection-base').textContent = historyLabel + 'La proyección estará disponible cuando haya un Hecho o Don’t con fecha.';
     return;
   }
-  const rate = Math.round(100 * counts.did / decided);
-  const offsets = { 30: [0, 7, 14, 21, 30], 90: [0, 15, 30, 45, 60, 75, 90], 365: [0, 60, 120, 180, 240, 300, 365] }[horizon];
+  $('#projection-base').textContent = historyLabel + numberLabel.format(did) + ' Hechos · ' +
+    numberLabel.format(dont) + ' Don’t · ' + Math.round(100 * did / decided) + ' % de cumplimiento. Último resultado por tarea.';
+  const offsets = { 30: [7, 14, 21, 30], 90: [15, 30, 45, 60, 75, 90], 365: [60, 120, 180, 240, 300, 365] }[horizon];
   if (projection?.horizon !== horizon) projectionPinned = projectionPreview = null;
+  const future = offsets.map((day) => ({
+    day,
+    date: shortDate.format(dayBoundary(now, day)),
+    current: Math.round(day * did / 30),
+    target: Math.round(day * decided * goal / 3000)
+  }));
   projection = {
-    horizon,
-    points: offsets.map((day) => ({
-      day,
-      date: shortDate.format(dayBoundary(now, day)),
-      current: Math.round(day * counts.did / 30),
-      target: Math.round(day * decided * goal / 3000)
-    }))
+    horizon, history,
+    points: [...[0, 8, 15, 22, 29].map((index) => daily[index]), ...future]
   };
-  const volume = numberLabel.format(decided) + (decided === 1 ? ' registro' : ' registros');
-  $('#projection-base').textContent = 'Últimos 30 días · ' + volume + ' en Hechos o Don’t · ' + rate + ' % de cumplimiento.';
   for (const button of document.querySelectorAll('[data-horizon]')) {
     button.setAttribute('aria-pressed', Number(button.dataset.horizon) === horizon);
   }
@@ -1366,10 +1436,11 @@ function renderProjection(now = Date.now()) {
     }));
   }
   projection.points.forEach((point, index) => {
-    controls.children[index].setAttribute('aria-label', projectionPointDate(point) + ', a tu ritmo ' + point.current + ', con la meta ' + point.target + ', diferencia ' + projectionGap(point));
+    const details = projectionPointDetails(point).map(([label, value]) => label + ' ' + value);
+    controls.children[index].setAttribute('aria-label', [projectionPointDate(point), ...details].join(', '));
   });
-  const end = projection.points.at(-1);
-  $('#projection-summary-date').textContent = 'Al cabo de ' + (horizon === 365 ? '1 año' : horizon + ' días') + ' · ' + end.date;
+  const end = future.at(-1);
+  $('#projection-summary-date').textContent = 'Desde hoy hasta ' + end.date + ' · ' + (horizon === 365 ? '1 año' : horizon + ' días');
   $('#pace-total').textContent = numberLabel.format(end.current);
   $('#goal-total').textContent = numberLabel.format(end.target);
   $('#projection-gap').textContent = projectionGap(end);
@@ -1377,12 +1448,27 @@ function renderProjection(now = Date.now()) {
 }
 
 function projectionPointDate(point) {
-  return point.date + ' · ' + (point.day === 0 ? 'Hoy' : 'En ' + point.day + ' días');
+  if (point.day < 0) return 'Historial al ' + point.date;
+  if (point.day === 0) return 'Hoy · ' + point.date;
+  return point.date + ' · En ' + point.day + ' días';
 }
 
 function projectionGap(point) {
   const gap = point.target - point.current;
   return (gap > 0 ? '+' : '') + numberLabel.format(gap);
+}
+
+function projectionPointDetails(point) {
+  if (point.day > 0) return [
+    ['Hechos adicionales a tu ritmo', numberLabel.format(point.current)],
+    ['Hechos adicionales con la meta', numberLabel.format(point.target)],
+    ['Diferencia', projectionGap(point)]
+  ];
+  return [
+    ['Hechos acumulados', numberLabel.format(point.did)],
+    ['Don’t acumulados', numberLabel.format(point.dont)],
+    point.day === 0 ? ['Pendientes abiertos', numberLabel.format(projection.history.backlog.open)] : null
+  ].filter(Boolean);
 }
 
 function inspectProjection(index = null) {
@@ -1394,9 +1480,13 @@ function inspectProjection(index = null) {
   if (selected !== null) {
     const point = projection.points[selected];
     $('#projection-point-date').textContent = projectionPointDate(point);
-    $('#projection-point-pace').textContent = numberLabel.format(point.current);
-    $('#projection-point-goal').textContent = numberLabel.format(point.target);
-    $('#projection-point-gap').textContent = projectionGap(point);
+    const details = projectionPointDetails(point);
+    [...tooltip.querySelectorAll('dt')].forEach((label, i) => {
+      const value = label.nextElementSibling;
+      label.hidden = value.hidden = !details[i];
+      label.textContent = details[i]?.[0] ?? '';
+      value.textContent = details[i]?.[1] ?? '';
+    });
   }
   for (const [i, button] of [...$('#projection-points').children].entries()) {
     button.setAttribute('aria-pressed', i === projectionPinned);
@@ -1416,17 +1506,22 @@ function drawProjection() {
   if (!ctx) return;
   ctx.scale(ratio, ratio);
   ctx.font = '12px system-ui';
-  const { points, horizon: days } = projection;
+  const { points, history, horizon: days } = projection;
   const { current, target } = points.at(-1);
-  const step = Math.max(1, Math.ceil(Math.max(current, target) / 4));
+  const step = Math.max(1, Math.ceil(Math.max(history.dont, history.did + Math.max(current, target)) / 4));
   const maximum = step * 4;
   const left = ctx.measureText(numberLabel.format(maximum)).width + 13;
   const right = width - 12;
   const bottom = height - 27;
   const top = 10;
+  const todayX = left + (right - left) * .43;
   const y = (value) => bottom - (bottom - top) * value / maximum;
-  const x = (day) => left + (right - left) * day / days;
+  const x = (day) => day < 0
+    ? todayX + (todayX - left) * day / 29
+    : todayX + (right - todayX) * day / days;
   const selected = projectionPreview ?? projectionPinned;
+  ctx.fillStyle = '#f4eff9';
+  ctx.fillRect(todayX, top, right - todayX, bottom - top);
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   for (let i = 0; i <= 4; i++) {
@@ -1440,43 +1535,63 @@ function drawProjection() {
     ctx.lineTo(right, level);
     ctx.stroke();
   }
-  ctx.fillStyle = '#eee6f4';
-  ctx.beginPath();
-  ctx.moveTo(left, bottom);
-  for (const point of points) ctx.lineTo(x(point.day), y(point.current));
-  for (const point of points.toReversed()) ctx.lineTo(x(point.day), y(point.target));
-  ctx.fill();
-  if (selected !== null) {
-    const point = points[selected];
-    const pointX = x(point.day);
-    ctx.strokeStyle = '#c7b9d5';
-    ctx.beginPath();
-    ctx.moveTo(pointX, top);
-    ctx.lineTo(pointX, bottom);
-    ctx.stroke();
-    positionProjectionTooltip(pointX, y(Math.max(point.current, point.target)), width, height);
-  }
-  for (const [key, color, dash] of [['current', '#40788b', []], ['target', '#70569b', [6, 4]]]) {
+  function markerLine(coordinate, color) {
     ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.moveTo(coordinate, top);
+    ctx.lineTo(coordinate, bottom);
+    ctx.stroke();
+  }
+  markerLine(todayX, '#8d809b');
+  if (selected !== null) markerLine(x(points[selected].day), '#b7a7c7');
+
+  for (const [key, color] of [['did', '#40788b'], ['dont', '#a35c65']]) {
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(left, bottom);
-    for (const point of points) ctx.lineTo(x(point.day), y(point[key]));
+    let previous = 0;
+    for (const day of history.daily) {
+      ctx.lineTo(x(day.day), y(previous));
+      ctx.lineTo(x(day.day), y(day[key]));
+      previous = day[key];
+    }
     ctx.stroke();
-    ctx.setLineDash([]);
-    points.forEach((point, i) => {
-      const size = i === selected ? 5 : 3;
+    points.forEach((point, index) => {
+      if (point.day > 0) return;
       ctx.beginPath();
-      if (key === 'target') ctx.rect(x(point.day) - size + 1, y(point[key]) - size + 1, size * 2 - 2, size * 2 - 2);
-      else ctx.arc(x(point.day), y(point[key]), size, 0, 2 * Math.PI);
+      ctx.arc(x(point.day), y(point[key]), index === selected ? 5 : 3, 0, 2 * Math.PI);
       ctx.fill();
     });
   }
+  for (const [key, color, dash] of [['current', '#40788b', []], ['target', '#70569b', [6, 4]]]) {
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = 2;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.moveTo(todayX, y(history.did));
+    for (const point of points) if (point.day > 0) ctx.lineTo(x(point.day), y(history.did + point[key]));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    points.forEach((point, i) => {
+      if (point.day <= 0) return;
+      const size = i === selected ? 5 : 3;
+      const coordinate = y(history.did + point[key]);
+      ctx.beginPath();
+      if (key === 'target') ctx.rect(x(point.day) - size + 1, coordinate - size + 1, size * 2 - 2, size * 2 - 2);
+      else ctx.arc(x(point.day), coordinate, size, 0, 2 * Math.PI);
+      ctx.fill();
+    });
+  }
+  if (selected !== null) {
+    const point = points[selected];
+    const value = point.day <= 0 ? Math.max(point.did, point.dont) : history.did + Math.max(point.current, point.target);
+    positionProjectionTooltip(x(point.day), y(value), width, height);
+  }
+
   ctx.fillStyle = '#5e6172';
-  const stride = Math.max(1, Math.ceil(58 * (points.length - 1) / (right - left)));
   const controls = $('#projection-points').children;
+  let lastLabel = left;
   points.forEach((point, index) => {
     const coordinate = x(point.day);
     const last = index === points.length - 1;
@@ -1485,9 +1600,11 @@ function drawProjection() {
     Object.assign(controls[index].style, {
       left: from + 'px', width: (until - from) + 'px', top: '0', height: height + 'px'
     });
-    if (index && !last && (index % stride || index + stride > points.length - 1)) return;
+    const special = index === 0 || point.day === 0 || last;
+    if (!special && (coordinate - lastLabel < 54 || (point.day < 0 ? todayX : right) - coordinate < 54)) return;
+    lastLabel = coordinate;
     ctx.textAlign = !index ? 'left' : last ? 'right' : 'center';
-    const label = !index ? 'Hoy' : last && days === 365 ? '1 año' : '+' + point.day + ' d';
+    const label = point.day < 0 ? dayLabel.format(point.time) : point.day === 0 ? 'Hoy' : last && days === 365 ? '1 año' : '+' + point.day + ' d';
     ctx.fillText(label, coordinate, height - 9);
   });
 }
@@ -1559,6 +1676,7 @@ function moveItem(item, target, restoreFocus = false) {
   if (!isPending(item) && target !== 'dont' && target !== 'did') item.opened = now;
   if (target === 'dont' || target === 'did') delete item.deferredUntil;
   if (target === 'did') item.doneOn = localDay(now);
+  if (target === 'dont') item.dontOn = localDay(now);
   item.column = target;
   save();
   render(now);
